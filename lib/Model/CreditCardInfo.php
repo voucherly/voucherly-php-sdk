@@ -38,4 +38,9 @@ class CreditCardInfo extends VoucherlyObject
      * The card product type (e.g., "Visa Classic", "Mastercard Gold").
      */
     public ?string $product;
+
+    /**
+     * The identifier the payment gateway gives to the card number, the same on every payment made with that card. It is unique only within the gateway that issued it, so compare two fingerprints only when the payment methods share the gateway. Null when the gateway does not provide one.
+     */
+    public ?string $fingerprint;
 }

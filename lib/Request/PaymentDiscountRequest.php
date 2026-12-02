@@ -17,7 +17,7 @@ class PaymentDiscountRequest extends VoucherlyObject
     public ?string $discountDescription;
 
     /**
-     * A positive integer in cents taken off the subtotal, the sum of the lines after their own discounts. Voucherly spreads it on every line except gifts, in proportion to their amount, to split it by VAT rate on the receipt and between food and non-food. Required unless the discount carries a `couponCode`.
+     * A positive integer in cents taken off the subtotal, the sum of the lines after their own discounts. Voucherly spreads it on every line except gifts, in proportion to their amount, to split it by VAT rate on the receipt and between food and non-food. Required unless the discount carries a `couponCode`. The `amount` of all the discounts adds up to at most the sum of the lines after their own discounts, or the Payment is refused with a 400 whose `parameter` is `Discounts`.
      */
     public ?int $amount;
 

@@ -45,9 +45,14 @@ class UpdateCustomerRequest extends VoucherlyObject
     public ?\DateTimeInterface $birthDate;
 
     /**
-     * The ID of the Company this Customer is associated with. Pass `null` to detach the Customer from its Company.
+     * The ID of the Company this Customer is associated with. Pass `null` to detach the Customer from its Company. A Company that doesn't exist, or of another merchant, answers 404.
      */
     public ?string $companyId;
+
+    /**
+     * Moves the Customer into the Company identified by your own company ID, as on a Payment. It is found by `referenceId`, created with `name` and `joinCode` when missing, and renamed when `name` differs. It cannot be null, and you cannot specify both `company` and `companyId`.
+     */
+    public ?CreatePaymentRequestCompany $company;
 
     /**
      * @var null|array<string, string>
@@ -61,10 +66,16 @@ class UpdateCustomerRequest extends VoucherlyObject
      */
     public ?array $consents;
 
+    /**
+     * When the Customer registered on your website, to correct a registration recorded later than it happened, such as the day you first synchronized your existing customers. Only a date earlier than the current one is taken, and it starts no Marketing automation. It can't be in the future. Omit it or pass `null` to leave the registration as it is.
+     */
+    public ?string $registeredAt;
+
     protected static function types(): array
     {
         return [
             'birthDate' => 'date',
+            'company' => CreatePaymentRequestCompany::class,
             'metadata' => 'map',
             'consents' => [ConsentRequest::class],
         ];
