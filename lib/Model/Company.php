@@ -39,11 +39,6 @@ class Company extends VoucherlyObject
     public ?string $name;
 
     /**
-     * The percentage applied to catalogue prices for this Company. Positive values raise them, negative values lower them.
-     */
-    public ?int $priceAdjustmentPercentage;
-
-    /**
      * The prepaid policy applied to the Customers of this Company.
      */
     public ?PrepaidPolicy $prepaidPolicy;
@@ -61,11 +56,19 @@ class Company extends VoucherlyObject
      */
     public ?array $addresses;
 
+    /**
+     * The fields of the Company, as you set them. A key the merchant declared in the Dashboard has the type declared there, any other key is text, and segments can filter Customers by the fields of their Company.
+     *
+     * @var null|array<string, string>
+     */
+    public ?array $metadata;
+
     protected static function types(): array
     {
         return [
             'prepaidPolicy' => PrepaidPolicy::class,
             'addresses' => [CompanyAddress::class],
+            'metadata' => 'map',
         ];
     }
 }
