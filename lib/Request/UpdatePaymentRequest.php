@@ -31,7 +31,7 @@ class UpdatePaymentRequest extends VoucherlyObject
     /**
      * Merged key by key into the metadata of the Payment. A key you send takes its value, an empty value removes the key, and the keys you don't send stay. The Payment holds up to 10 keys once merged.
      *
-     * @var null|array<string, mixed>
+     * @var null|array<string, string>
      */
     public ?array $metadata;
 
@@ -49,6 +49,7 @@ class UpdatePaymentRequest extends VoucherlyObject
         return [
             'lines' => [PaymentLineRequest::class],
             'discounts' => [PaymentDiscountRequest::class],
+            'metadata' => 'map',
             'customer' => UpdatePaymentRequestCustomer::class,
             'store' => CreatePaymentRequestStore::class,
         ];

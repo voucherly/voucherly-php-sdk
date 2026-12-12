@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0 - 2026-12-12
+
+- `$client->payments->update()` changes the lines, discounts, store, customer, `$referenceId` and metadata of a Payment, with `UpdatePaymentRequest`: only the properties you assign are sent, and an explicit `null` on `$storeId` takes the store away.
+- `PaymentGatewayInclude::METHODS` returns the modalities of each payment gateway in `PaymentGateway::$methods`, as `PaymentGatewayMethod`; `$checkoutName` and `$checkoutImages` on both.
+- `$metadata` on `Company`, `CreateCompanyRequest` and `UpdateCompanyRequest`. A `CreateCompanyRequest` with a `$referenceId` already in use updates that Company instead of failing.
+- `$company` on `CreateCustomerRequest` and `UpdateCustomerRequest`, and `$registeredAt` on `UpdateCustomerRequest`.
+- `$allowPromotions` on `CreatePaymentRequest` and `Payment`, `PaymentQuote::$subtotalAmount`, and `PaymentLine::$discounts`, the share of each discount on the line.
+- `PaymentLineRequest::$giftCard`, the dedication and recipients of the vouchers a line issues.
+- `CreditCardInfo::$fingerprint`, `Transaction::$confirmedOnUtc`, `PrepaidPolicy::$hidesPrices` and `OperationType::AUTHORIZATION_EXPIRED`.
+- `Company::$priceAdjustmentPercentage` is removed: the API no longer returns it.
+
 ## 2.1.0 - 2026-11-03
 
 - `$client->payments->quote()` prices the body of a Payment without creating it, and returns a `PaymentQuote`.

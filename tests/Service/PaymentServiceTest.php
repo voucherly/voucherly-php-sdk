@@ -11,6 +11,7 @@ use VoucherlyApi\Request\ConfirmPaymentRequest;
 use VoucherlyApi\Request\CreatePaymentRequest;
 use VoucherlyApi\Request\RefundPaymentRequest;
 use VoucherlyApi\Request\RetrievePaymentParams;
+use VoucherlyApi\Request\UpdatePaymentRequest;
 use VoucherlyApi\Tests\Support\ServiceTestCase;
 use VoucherlyApi\Tests\Support\SpecExamples;
 
@@ -77,6 +78,79 @@ final class PaymentServiceTest extends ServiceTestCase
 
         $request = $this->assertOperation('retrieve-payment', ['id' => self::PAYMENT_ID]);
         self::assertArrayNotHasKey('Voucherly-Wait-Time', $request->getHeaders());
+    }
+
+    /**
+     * @dataProvider provideUpdateCases
+     *
+     * @param array<string, mixed> $example
+     */
+    public function testUpdate(array $example): void
+    {
+        $json = $this->respondWithSample('update-payment');
+
+        $payment = $this->client->payments->update(self::PAYMENT_ID, UpdatePaymentRequest::fromArray($example));
+
+        $this->assertOperation('update-payment', ['id' => self::PAYMENT_ID], '', $example);
+        self::assertReadsEveryMember($json, $payment);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideUpdateCases(): iterable
+    {
+        foreach (SpecExamples::requestExamples('update-payment') as $name => $example) {
+            yield $name => [$example];
+        }
+    }
+
+    public function testUpdateSendsOnlyTheAssignedFieldsAndAnExplicitNull(): void
+    {
+        $this->respondWithSample('update-payment');
+        $request = new UpdatePaymentRequest();
+        $request->referenceId = 'ORDER-10045';
+        $request->storeId = null;
+
+        $this->client->payments->update(self::PAYMENT_ID, $request);
+
+        $this->assertOperation('update-payment', ['id' => self::PAYMENT_ID], '', ['referenceId' => 'ORDER-10045', 'storeId' => null]);
+    }
+
+    public function testUpdateSendsEmptyMetadataAsAnObject(): void
+    {
+        $this->respondWithSample('update-payment');
+        $request = new UpdatePaymentRequest();
+        $request->metadata = [];
+
+        $this->client->payments->update(self::PAYMENT_ID, $request);
+
+        self::assertSame('{"metadata":{}}', $this->transport->lastRequest()->getBody());
+    }
+
+    public function testUpdateOfAPaymentTheCustomerIsPayingConflicts(): void
+    {
+        $this->transport->respond(409, ['title' => 'You can\'t update the payment because the customer is paying it.', 'status' => 409, 'code' => 'PAYMENT_IN_PROGRESS']);
+
+        try {
+            $this->client->payments->update(self::PAYMENT_ID, new UpdatePaymentRequest());
+            self::fail('No ConflictException was thrown.');
+        } catch (ConflictException $exception) {
+            self::assertSame('PAYMENT_IN_PROGRESS', $exception->getErrorCode());
+        }
+    }
+
+    public function testUpdateOfAFieldThePaymentDoesNotLetChangeNamesTheField(): void
+    {
+        $this->transport->respond(422, ['title' => 'You can\'t change the lines of this payment.', 'status' => 422, 'code' => 'PAYMENT_NOT_CHANGEABLE', 'parameter' => 'Lines']);
+
+        try {
+            $this->client->payments->update(self::PAYMENT_ID, new UpdatePaymentRequest());
+            self::fail('No UnprocessableEntityException was thrown.');
+        } catch (UnprocessableEntityException $exception) {
+            self::assertSame('PAYMENT_NOT_CHANGEABLE', $exception->getErrorCode());
+            self::assertSame('Lines', $exception->getParameter());
+        }
     }
 
     /**

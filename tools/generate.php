@@ -355,6 +355,9 @@ function propertyType(string $class, string $schemaKey, string $jsonName, array 
 
                 return $type('?' . $name, null, $name . '::class', null, null, $name);
             }
+            if ('string' === ($detail['additionalProperties']['type'] ?? null)) {
+                return $type('?array', 'null|array<string, string>', "'map'");
+            }
 
             return $type('?array', 'null|array<string, mixed>');
 
