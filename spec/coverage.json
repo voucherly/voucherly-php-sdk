@@ -20,6 +20,7 @@
     "create-payment": "payments.create",
     "quote-payment": "payments.quote",
     "retrieve-payment": "payments.retrieve",
+    "update-payment": "payments.update",
     "confirm-payment": "payments.confirm",
     "refund-payment": "payments.refund",
     "void-payment": "payments.void",

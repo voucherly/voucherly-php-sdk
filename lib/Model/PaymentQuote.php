@@ -15,6 +15,11 @@ class PaymentQuote extends VoucherlyObject
     public ?int $totalAmount;
 
     /**
+     * In cents, the sum of the `finalAmount` of the lines, before the discounts of `level` `Subtotal`.
+     */
+    public ?int $subtotalAmount;
+
+    /**
      * In cents, every discount, on the lines and on the whole Payment.
      */
     public ?int $discountAmount;

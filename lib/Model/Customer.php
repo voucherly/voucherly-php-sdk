@@ -28,7 +28,7 @@ class Customer extends VoucherlyObject
     public ?string $created;
 
     /**
-     * The date and time the Customer registered on your website, in UTC, as you declared it with `registeredAt`. Null for the Customers not created through this API.
+     * The date and time the Customer registered on your website, in UTC, as you declared it with `registeredAt` when you created or updated it. Null for the Customers not created through this API, until an update declares it.
      */
     public ?string $registered;
 

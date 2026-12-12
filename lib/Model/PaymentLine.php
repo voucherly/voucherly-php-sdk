@@ -38,6 +38,13 @@ class PaymentLine extends VoucherlyObject
     public ?int $subtotalDiscountAmount;
 
     /**
+     * The discounts of `level` `Line` inside `discountAmount`, each with what it takes off this line. What `discountAmount` holds beyond them is the discount the caller sent on the line.
+     *
+     * @var null|list<PaymentLineDiscounts>
+     */
+    public ?array $discounts;
+
+    /**
      * `unitAmount` times `quantity`, in cents. Compute it from those two instead.
      *
      * @deprecated
@@ -138,6 +145,7 @@ class PaymentLine extends VoucherlyObject
     protected static function types(): array
     {
         return [
+            'discounts' => [PaymentLineDiscounts::class],
             'unit' => PaymentLineUnit::class,
             'confirmedPieces' => [PaymentLinePiece::class],
         ];

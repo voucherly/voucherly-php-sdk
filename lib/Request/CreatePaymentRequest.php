@@ -30,7 +30,7 @@ class CreatePaymentRequest extends VoucherlyObject
 
     /**
      * The ID of the Company of the Customer of this Payment. If empty, the Company associated with the Customer will be used, if one exists.
-     * The Customer joins this Company and stays in it, moving from another Company if it was in one. You cannot specify both `company` and `companyId`.
+     * The Customer joins this Company and stays in it, moving from another Company if it was in one. You cannot specify both `company` and `companyId`. A Company that doesn't exist, or of another merchant, answers 404.
      */
     public ?string $companyId;
 
@@ -106,6 +106,11 @@ class CreatePaymentRequest extends VoucherlyObject
     public ?array $discounts;
 
     /**
+     * Lets the customer apply promotion codes, loyalty card coupons and loyalty rewards on the Checkout page. Defaults to `false`. A discount changes the amount of the Payment after you created it, so read the final amount from the Payment rather than from your own order. Codes you send in `discounts` apply either way. Only a Payment with `lines` takes a discount.
+     */
+    public ?bool $allowPromotions;
+
+    /**
      * Seconds the customer has to complete the checkout, after which the Payment is voided. Without it the checkout has no deadline of its own, and a Payment still `Requested` 12 hours after its creation is voided.
      */
     public ?int $timeout;
@@ -135,6 +140,7 @@ class CreatePaymentRequest extends VoucherlyObject
      * If you don't specify anything the default Merchant configuration will be used.
      * When auto confirm is enabled, payment is automatically confirmed before redirecting customer to RedirectSuccessUrl.
      * When auto confirm is disabled, payment requires manual confirmation.
+     * Some payment methods do not support a manual confirmation and capture their transactions as soon as the customer pays, whatever this value. A Payment paid only with them is Confirmed without a manual confirmation.
      */
     public ?bool $isAutoConfirm;
 

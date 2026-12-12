@@ -35,6 +35,11 @@ class Payment extends VoucherlyObject
     public ?string $externalOrderId;
 
     /**
+     * Whether the customer can apply promotion codes, loyalty card coupons and loyalty rewards on the Checkout page. Codes sent in `discounts` at creation apply either way.
+     */
+    public ?bool $allowPromotions;
+
+    /**
      * One of the {@see PaymentMode} constants.
      */
     public ?string $mode;

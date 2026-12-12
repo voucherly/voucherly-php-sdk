@@ -54,11 +54,17 @@ class PaymentLineRequest extends VoucherlyObject
      */
     public ?array $modifiers;
 
+    /**
+     * Only on a line whose `productId` is a voucher of your catalogue. When the payment is confirmed, the line issues one voucher per unit, each with its own code and QR, emailed as a PDF to the customer. A voucher line is never food, so meal vouchers cannot pay for it, and a voucher with tariffs takes exactly one of them in `modifiers`.
+     */
+    public ?PaymentLineRequestGiftCard $giftCard;
+
     protected static function types(): array
     {
         return [
             'product' => PaymentLineRequestProduct::class,
             'modifiers' => [PaymentLineModifier::class],
+            'giftCard' => PaymentLineRequestGiftCard::class,
         ];
     }
 }

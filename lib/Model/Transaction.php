@@ -116,9 +116,14 @@ class Transaction extends VoucherlyObject
     public ?int $refundedAmount;
 
     /**
-     * The date and time the transaction was paid, in UTC.
+     * The date and time the transaction was paid (authorized), in UTC. With a delayed capture the money moves later, at `confirmedOnUtc`.
      */
     public ?string $paidOnUtc;
+
+    /**
+     * The date and time the transaction was confirmed (captured), in UTC. Equal to `paidOnUtc` when the gateway captures at payment time, null until the capture and on a transaction that was never captured.
+     */
+    public ?string $confirmedOnUtc;
 
     /**
      * The currency code for this transaction (e.g., "EUR", "USD").

@@ -18,4 +18,9 @@ class PrepaidPolicy extends VoucherlyObject
      * The maximum amount, in cents, that the Customer is allowed to spend in a single Date under this policy.
      */
     public ?int $amount;
+
+    /**
+     * Whether the Company hides its prices from its employees. Only with an active policy, which then pays the whole order.
+     */
+    public ?bool $hidesPrices;
 }

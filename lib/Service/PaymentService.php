@@ -8,6 +8,7 @@ use VoucherlyApi\Request\ConfirmPaymentRequest;
 use VoucherlyApi\Request\CreatePaymentRequest;
 use VoucherlyApi\Request\RefundPaymentRequest;
 use VoucherlyApi\Request\RetrievePaymentParams;
+use VoucherlyApi\Request\UpdatePaymentRequest;
 
 final class PaymentService extends AbstractService
 {
@@ -34,6 +35,16 @@ final class PaymentService extends AbstractService
     public function retrieve(string $id, ?RetrievePaymentParams $params = null): Payment
     {
         return Payment::constructFrom($this->requestJson('GET', self::path('/v1/payments/%s', $id), null, $params));
+    }
+
+    /**
+     * Update a Payment.
+     * Changes a Payment you created. The fields you leave out stay as they are.
+     * `lines`, `customer`, the store and `referenceId` change only while the Payment is `Requested` and the customer has not started paying it. `metadata` changes in any status.
+     */
+    public function update(string $id, UpdatePaymentRequest $request): Payment
+    {
+        return Payment::constructFrom($this->requestJson('PATCH', self::path('/v1/payments/%s', $id), $request));
     }
 
     /**

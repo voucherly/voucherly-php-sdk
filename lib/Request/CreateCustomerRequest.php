@@ -46,9 +46,14 @@ class CreateCustomerRequest extends VoucherlyObject
     public ?\DateTimeInterface $birthDate;
 
     /**
-     * The ID of the Company this Customer is associated with.
+     * The ID of the Company this Customer is associated with. A Company that doesn't exist, or of another merchant, answers 404.
      */
     public ?string $companyId;
+
+    /**
+     * The Company of the Customer, identified by your own company ID, as on a Payment. It is found by `referenceId`, created with `name` and `joinCode` when missing, and renamed when `name` differs. You cannot specify both `company` and `companyId`.
+     */
+    public ?CreatePaymentRequestCompany $company;
 
     /**
      * @var null|array<string, string>
@@ -82,6 +87,7 @@ class CreateCustomerRequest extends VoucherlyObject
     {
         return [
             'birthDate' => 'date',
+            'company' => CreatePaymentRequestCompany::class,
             'metadata' => 'map',
             'consents' => [ConsentRequest::class],
             'options' => CreateCustomerRequestOptions::class,
