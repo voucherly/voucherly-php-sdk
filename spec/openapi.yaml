@@ -865,7 +865,7 @@ paths:
                 value:
                   mode: Payment
                   customerId: cs_5vY3nKp8QwR
-                  selectedPaymentGatewayId: SATISPAY
+                  selectedPaymentGatewayId: SATISPY
                   redirectOkUrl: https://httpbin.org/get
                   redirectKoUrl: https://httpbin.org/get
                   country: IT
@@ -1040,6 +1040,83 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - payment
+      operationId: update-payment
+      summary: Update a Payment
+      description: |
+        Changes a Payment you created. The fields you leave out stay as they are.
+
+        `lines`, `customer`, the store and `referenceId` change only while the Payment is `Requested` and the customer has not started paying it: no part is paid, and no transaction is open at a payment gateway that would charge the old price. A payment page open on the Payment reloads with the new cart or at the new store. `metadata` changes in any status.
+
+        `storeId` or `store` moves the Payment to another store, found as on creation: `store` looks for the store by `externalId1` and creates it when none matches. Sending either as `null` takes the store away, while leaving both out keeps it. Unless the Payment has its own `paymentGatewayConfigurationId`, given on creation or by the API key, it takes the payment gateway configuration of the new store, or the default one of the merchant, and an open payment page shows the payment methods of that configuration. The store of a Payment that belongs to an order, a table or a reservation does not change.
+
+        A coupon code the customer applied stays when the cart or the store changes: it is priced again on the new lines and at the new store, and taken away when it no longer applies.
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePaymentRequest'
+            examples:
+              Cart:
+                summary: Replace the cart with the one the customer has now
+                value:
+                  lines:
+                    - quantity: 2
+                      unitAmount: 1250
+                      product:
+                        name: Pizza margherita
+                        externalId: '128'
+                    - quantity: 1
+                      unitAmount: 500
+                      product:
+                        name: Consegna
+                        externalId: shipping
+                  discounts:
+                    - discountName: Sconto fedeltà
+                      amount: 300
+              Order placed:
+                summary: Set the reference and the customer once the order exists
+                value:
+                  referenceId: ORDER-10045
+                  customer:
+                    email: mario.rossi@example.com
+                    firstName: Mario
+                    lastName: Rossi
+              Metadata:
+                summary: Add a metadata key and remove another
+                value:
+                  metadata:
+                    orderId: '10045'
+                    cartId: ''
+              Store:
+                summary: Move the Payment to the store the customer picked for collection
+                value:
+                  store:
+                    externalId1: MI01
+                    name: Milano Centro
+              No store:
+                summary: Take the store away, when the customer switches to shipping
+                value:
+                  storeId: null
+      responses:
+        '200':
+          description: Returns the updated Payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/PaymentUpdateConflict'
+        '422':
+          $ref: '#/components/responses/PaymentUpdateUnprocessable'
   /v1/payments/{id}/confirm:
     post:
       tags:
@@ -1775,10 +1852,12 @@ paths:
               type: string
               enum:
                 - Parameters
+                - Methods
       responses:
         '200':
           description: |
             A dictionary with an `items` property that contains an array of PaymentGateway objects. Each entry in the array is a separate PaymentGateway object.
+            The customer's own balances come first, the Voucherly credit (`WALLET`) and then the prepaid amount of their company (`PREPAID`), so your checkout can list the options in this order.
           content:
             application/json:
               schema:
@@ -3772,6 +3851,66 @@ components:
           description: Whether the customer proved that `phoneNumber` is theirs. Requires `phoneNumber`, or the request fails with code `CUSTOMER_PHONE_REQUIRED`. Defaults to false.
           default: false
       additionalProperties: false
+    UpdatePaymentRequest:
+      type: object
+      description: Request body for updating a Payment. Every field is optional, and a field left out stays as it is.
+      properties:
+        lines:
+          type: array
+          description: The whole new cart. It replaces every line of the Payment, together with the discounts you declared on it, and the Payment is priced again as on creation. A Payment created without lines takes none.
+          nullable: true
+          items:
+            $ref: '#/components/schemas/Payments.PaymentLine.Request'
+        discounts:
+          type: array
+          description: The discounts of the new cart, sent together with `lines`. Leaving them out with new `lines` removes the ones you declared before. A coupon code can't be sent here.
+          nullable: true
+          items:
+            $ref: '#/components/schemas/Payments.PaymentDiscount.Request'
+        referenceId:
+          type: string
+          description: The new reference of the Payment, unique among your Payments. An empty string takes the reference away.
+          nullable: true
+        metadata:
+          type: object
+          description: Merged key by key into the metadata of the Payment. A key you send takes its value, an empty value removes the key, and the keys you don't send stay. The Payment holds up to 10 keys once merged.
+          additionalProperties:
+            type: string
+          nullable: true
+        customer:
+          $ref: '#/components/schemas/UpdatePaymentRequestCustomer'
+        storeId:
+          type: string
+          description: The ID of an existing store to move the Payment to, in the form `sto_01jkqh8ksaeszr3kme0vcq0hbz`. Use `store` instead to identify it by your own identifiers, never both. `null` takes the store away.
+          nullable: true
+        store:
+          $ref: '#/components/schemas/CreatePaymentRequestStore'
+      additionalProperties: false
+    UpdatePaymentRequestCustomer:
+      type: object
+      description: |
+        The details of the customer, known once they fill in your checkout.
+
+        A Customer you named by ID or by reference, or found by a verified contact, stays on the Payment: these details only fill its empty fields. Otherwise the Customer is looked for again by `email`, as on creation, and a new one takes the details when nobody has them.
+      nullable: true
+      properties:
+        email:
+          type: string
+          maxLength: 200
+          nullable: true
+        firstName:
+          type: string
+          maxLength: 100
+          nullable: true
+        lastName:
+          type: string
+          maxLength: 100
+          nullable: true
+        phoneNumber:
+          type: string
+          maxLength: 50
+          nullable: true
+      additionalProperties: false
     CreatePaymentRequestCompany:
       type: object
       description: |
@@ -4643,6 +4782,19 @@ components:
           type: string
           description: URL of the icon to display for this payment gateway.
           nullable: true
+        checkoutName:
+          type: string
+          description: The name the Payment Component shows the customer for this payment gateway, such as "Credito personale" for the customer's Voucherly credit or "Quota prepagata" for the prepaid amount of their company. Use it for your own checkout option of a gateway with no modalities, so it reads the same as the component.
+          nullable: false
+          example: Credito personale
+        checkoutImages:
+          type: array
+          items:
+            type: string
+          description: URLs of the images of this payment gateway, to show side by side in your own checkout option. Empty for the customer's own balances, the Voucherly credit and the prepaid amount, which are shown by name only.
+          nullable: false
+          example:
+            - https://voucherly-media.s3.eu-central-1.amazonaws.com/gateways/satispay.png
         isActive:
           type: boolean
           description: Indicates whether this payment gateway is currently active and available for use.
@@ -4655,6 +4807,48 @@ components:
           items:
             $ref: '#/components/schemas/PaymentGateways.PaymentGatewayParameter'
           nullable: true
+        methods:
+          type: array
+          description: The modalities of this payment gateway that the merchant has switched on, such as cards and express wallets for a card processor. Returned only with `include=Methods`.
+          items:
+            $ref: '#/components/schemas/PaymentGateways.PaymentGatewayMethod'
+          nullable: true
+      additionalProperties: false
+    PaymentGateways.PaymentGatewayMethod:
+      type: object
+      description: A modality of a payment gateway. Its `code`, after the gateway `id` and a colon (`STRIPE:cards`), offers it alone in `paymentGateways.allowed` of the Payment Component.
+      properties:
+        code:
+          type: string
+          description: Identifier of the modality within its payment gateway.
+          nullable: false
+          example: mealvouchers
+        name:
+          type: string
+          description: The display name of the modality.
+          nullable: false
+        type:
+          $ref: '#/components/schemas/PaymentGateways.PaymentGatewayType'
+          description: The type of the modality, which can differ from the type of its gateway, as the meal vouchers of a digital wallet do.
+        checkoutName:
+          type: string
+          description: The name the Payment Component shows the customer for this modality, such as "Carta di credito o debito" for cards or the name of the merchant's account. Use it for your own checkout option, so it reads the same as the component.
+          nullable: false
+          example: Carta di credito o debito
+        checkoutImages:
+          type: array
+          items:
+            type: string
+          description: URLs of the images of this modality, to show side by side in your own checkout option. One for most modalities, such as the Apple Pay or Google Pay mark; both marks for the express button of a payment provider, which opens Apple Pay or Google Pay; empty for a modality with no image.
+          nullable: false
+          example:
+            - https://voucherly-media.s3.eu-central-1.amazonaws.com/gateways/apple-pay.png
+            - https://voucherly-media.s3.eu-central-1.amazonaws.com/gateways/google-pay.png
+        isExpress:
+          type: boolean
+          description: True when the modality is paid from a button of its own, which opens its sheet or popup on the customer's click, such as Google Pay and Apple Pay. Mount it with `Voucherly.initExpress` in place of your own pay button. False when it is paid through the Payment Component, such as cards and meal vouchers.
+          nullable: false
+          example: false
       additionalProperties: false
     PaymentGateways.PaymentGatewayParameter:
       type: object
@@ -5319,6 +5513,60 @@ components:
                 line: 2
             ValidationError:
               $ref: '#/components/examples/ValidationErrorExample'
+    PaymentUpdateConflict:
+      description: The Payment can't take these changes in its current state. Only `metadata` change once the customer has started paying.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            Closed:
+              summary: The Payment is no longer requested
+              value:
+                title: You can't update the payment because it is closed.
+                status: 409
+                detail: Once a Payment is no longer requested only its Metadata change.
+                code: PAYMENT_CLOSED
+            InProgress:
+              summary: The customer is paying the Payment
+              value:
+                title: You can't update the payment because the customer is paying it.
+                status: 409
+                detail: A part of the Payment is paid, or a transaction is open at a gateway. Its Lines, Customer, Store and ReferenceId stay as they are.
+                code: PAYMENT_IN_PROGRESS
+            Busy:
+              summary: Another request is changing the price of the Payment
+              value:
+                title: You can't update the payment right now.
+                status: 409
+                detail: Another request is changing the price of the Payment. Try again.
+                code: PAYMENT_BUSY
+    PaymentUpdateUnprocessable:
+      description: |
+        The field is decided by what the Payment was created for, not by you, whatever the state of the Payment. The `code` is always `PAYMENT_NOT_CHANGEABLE`; `parameter` names the field, `Lines` or `Store`, and `detail` says who keeps it.
+
+        The `lines` of a Payment don't change when it belongs to an order, which prices them itself, when it was created with an amount and no lines, when it belongs to a company that hides its prices, or when its lines carry promotions priced by a loyalty system. The store doesn't change when the Payment belongs to an order or a table order, or guarantees a reservation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            LinesNotChangeable:
+              summary: The lines are priced by an order
+              value:
+                title: You can't change the lines of this payment.
+                status: 422
+                detail: The Payment belongs to an order, which prices its Lines itself.
+                code: PAYMENT_NOT_CHANGEABLE
+                parameter: Lines
+            StoreNotChangeable:
+              summary: The store is the one of a reservation
+              value:
+                title: You can't change the store of this payment.
+                status: 422
+                detail: The Payment guarantees a reservation, which keeps its Store.
+                code: PAYMENT_NOT_CHANGEABLE
+                parameter: Store
     PaymentConfirmationUnprocessable:
       description: The Payment can't be confirmed at the requested amounts. Unless `operations` lists something, no transaction was touched.
       content:

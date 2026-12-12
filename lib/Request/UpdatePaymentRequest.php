@@ -1,0 +1,56 @@
+<?php
+
+namespace VoucherlyApi\Request;
+
+use VoucherlyApi\VoucherlyObject;
+
+/**
+ * Request body for updating a Payment. Every field is optional, and a field left out stays as it is.
+ */
+class UpdatePaymentRequest extends VoucherlyObject
+{
+    /**
+     * The whole new cart. It replaces every line of the Payment, together with the discounts you declared on it, and the Payment is priced again as on creation. A Payment created without lines takes none.
+     *
+     * @var null|list<PaymentLineRequest>
+     */
+    public ?array $lines;
+
+    /**
+     * The discounts of the new cart, sent together with `lines`. Leaving them out with new `lines` removes the ones you declared before. A coupon code can't be sent here.
+     *
+     * @var null|list<PaymentDiscountRequest>
+     */
+    public ?array $discounts;
+
+    /**
+     * The new reference of the Payment, unique among your Payments. An empty string takes the reference away.
+     */
+    public ?string $referenceId;
+
+    /**
+     * Merged key by key into the metadata of the Payment. A key you send takes its value, an empty value removes the key, and the keys you don't send stay. The Payment holds up to 10 keys once merged.
+     *
+     * @var null|array<string, mixed>
+     */
+    public ?array $metadata;
+
+    public ?UpdatePaymentRequestCustomer $customer;
+
+    /**
+     * The ID of an existing store to move the Payment to, in the form `sto_01jkqh8ksaeszr3kme0vcq0hbz`. Use `store` instead to identify it by your own identifiers, never both. `null` takes the store away.
+     */
+    public ?string $storeId;
+
+    public ?CreatePaymentRequestStore $store;
+
+    protected static function types(): array
+    {
+        return [
+            'lines' => [PaymentLineRequest::class],
+            'discounts' => [PaymentDiscountRequest::class],
+            'customer' => UpdatePaymentRequestCustomer::class,
+            'store' => CreatePaymentRequestStore::class,
+        ];
+    }
+}
