@@ -1050,7 +1050,7 @@ paths:
 
         `lines`, `customer`, the store and `referenceId` change only while the Payment is `Requested` and the customer has not started paying it: no part is paid, and no transaction is open at a payment gateway that would charge the old price. A payment page open on the Payment reloads with the new cart or at the new store. `metadata` changes in any status.
 
-        `storeId` or `store` moves the Payment to another store, found as on creation: `store` looks for the store by `externalId1` and creates it when none matches. Sending either as `null` takes the store away, while leaving both out keeps it. Unless the Payment has its own `paymentGatewayConfigurationId`, given on creation or by the API key, it takes the payment gateway configuration of the new store, or the default one of the merchant, and an open payment page shows the payment methods of that configuration. The store of a Payment that belongs to an order, a table or a reservation does not change.
+        `storeId` or `store` moves the Payment to another store, found as on creation: `store` looks for the store by `externalId1`, then by `externalId2`, and creates it when none matches. Sending either as `null` takes the store away, while leaving both out keeps it. Unless the Payment has its own `paymentGatewayConfigurationId`, given on creation or by the API key, it takes the payment gateway configuration of the new store, or the default one of the merchant, and an open payment page shows the payment methods of that configuration. The store of a Payment that belongs to an order, a table or a reservation does not change.
 
         A coupon code the customer applied stays when the cart or the store changes: it is priced again on the new lines and at the new store, and taken away when it no longer applies.
       parameters:
@@ -1827,13 +1827,25 @@ paths:
         - name: storeId
           in: query
           required: false
-          description: Returns the PaymentGateways of the configuration the Store resolves to. Ignored when `paymentGatewayConfigurationId` is given.
+          description: 'The ID of an active Store of yours, in the form `sto_01jkqh8ksaeszr3kme0vcq0hbz`. Pass the same `storeId` you will send when creating the Payment: the list then shows the PaymentGateways of the configuration that Payment will use. The configuration is resolved as on Payment creation: `paymentGatewayConfigurationId` when given, then the default configuration of the API key used for the request, then the configuration of the Store, then the Merchant default configuration.'
+          schema:
+            type: string
+        - name: storeExternalId1
+          in: query
+          required: false
+          description: 'The `store.externalId1` you will send when creating the Payment, for when you identify the Store by your own identifier and do not know its `storeId`. The Store is looked up as on Payment creation, among your Stores only: by `storeExternalId1` first, then by `storeExternalId2` when `storeExternalId1` is missing or matches no Store. When none matches, nothing is created: the list shows the PaymentGateways a Payment would get with the new Store that its creation makes, which has no configuration of its own, so the default configuration of the API key or the Merchant default configuration applies. When `storeId` is also given, `storeId` wins, as on Payment creation.'
+          schema:
+            type: string
+        - name: storeExternalId2
+          in: query
+          required: false
+          description: The `store.externalId2` you will send when creating the Payment. It is looked up as on Payment creation, when `storeExternalId1` is missing or matches no Store.
           schema:
             type: string
         - name: paymentGatewayConfigurationId
           in: query
           required: false
-          description: Returns the PaymentGateways of one specific configuration, in the form `pgc_01kg2gestgepdbmsn7hs6bsrwp`. With neither this nor `storeId`, the default configuration of the merchant is used.
+          description: 'Returns the PaymentGateways of one specific configuration of yours, in the form `pgc_01kg2gestgepdbmsn7hs6bsrwp`. It must be active, and it wins over the default configuration of the API key and over the one of the Store. When omitted, the configuration is resolved as on Payment creation: the default configuration of the API key used for the request, then the one of the Store given by `storeId`, `storeExternalId1` or `storeExternalId2`, then the Merchant default configuration.'
           schema:
             type: string
         - name: all
@@ -1857,6 +1869,7 @@ paths:
         '200':
           description: |
             A dictionary with an `items` property that contains an array of PaymentGateway objects. Each entry in the array is a separate PaymentGateway object.
+            `paymentGatewayConfigurationId` and `storeId` say which configuration and which Store the list was resolved for.
             The customer's own balances come first, the Voucherly credit (`WALLET`) and then the prepaid amount of their company (`PREPAID`), so your checkout can list the options in this order.
           content:
             application/json:
@@ -1864,6 +1877,8 @@ paths:
                 $ref: '#/components/schemas/PaymentGateways.GetPaymentGatewaysResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /v1/reports/volumes:
     get:
       tags:
@@ -3891,7 +3906,7 @@ components:
       description: |
         The details of the customer, known once they fill in your checkout.
 
-        A Customer you named by ID or by reference, or found by a verified contact, stays on the Payment: these details only fill its empty fields. Otherwise the Customer is looked for again by `email`, as on creation, and a new one takes the details when nobody has them.
+        A Customer you named by ID or by reference, or found by a verified contact, stays on the Payment and takes these details, as on creation. Otherwise the Customer is looked for again by `email`, as on creation, and a new one takes the details when nobody has them. A Customer found by an email nobody verified only has its empty fields filled.
       nullable: true
       properties:
         email:
@@ -3943,7 +3958,7 @@ components:
       additionalProperties: false
     CreatePaymentRequestStore:
       type: object
-      description: The store the Payment belongs to, identified by your own identifiers. When no store matches, Voucherly creates one on the fly.
+      description: 'The store the Payment belongs to, identified by your own identifiers: by `externalId1` first, then by `externalId2` when `externalId1` is missing or matches no store. When no store matches, Voucherly creates one on the fly.'
       nullable: true
       properties:
         externalId1:
@@ -4730,6 +4745,16 @@ components:
       type: object
       description: Response object containing a list of available PaymentGateways.
       properties:
+        paymentGatewayConfigurationId:
+          type: string
+          description: The ID of the PaymentGatewayConfiguration the list comes from, in the form `pgc_01kg2gestgepdbmsn7hs6bsrwp`, resolved as on Payment creation. Pass it as `paymentGatewayConfigurationId` when creating the Payment to keep it on these PaymentGateways even if the Merchant changes the configuration of the Store in between.
+          nullable: false
+          example: pgc_01kg2gestgepdbmsn7hs6bsrwp
+        storeId:
+          type: string
+          description: The ID of the Store the configuration was resolved for, found by `storeId`, `storeExternalId1` or `storeExternalId2`. `null` when none of them was given, or when no Store has that `storeExternalId1` or `storeExternalId2` and Payment creation would make a new one.
+          nullable: true
+          example: sto_01jkqh8ksaeszr3kme0vcq0hbz
         items:
           type: array
           description: An array of PaymentGateway objects representing all available PaymentGateways.

@@ -19,7 +19,7 @@ use VoucherlyApi\Service\TerminalService;
 
 final class VoucherlyClient
 {
-    public const VERSION = '2.2.0';
+    public const VERSION = '2.3.0';
 
     public const DEFAULT_BASE_URL = 'https://api.voucherly.it';
 
