@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 - 2026-12-13
+
+- `ListPaymentGatewayParams::$storeExternalId1` and `$storeExternalId2` list the PaymentGateways of a Store you know only by your own identifiers, looked up as on Payment creation.
+- `PaymentGatewayList::$paymentGatewayConfigurationId` and `$storeId` say which configuration and which Store the list was resolved for.
+- `$client->paymentGateways->list()` throws `NotFoundException` when the Store or the configuration you name does not exist.
+
 ## 2.2.0 - 2026-12-12
 
 - `$client->payments->update()` changes the lines, discounts, store, customer, `$referenceId` and metadata of a Payment, with `UpdatePaymentRequest`: only the properties you assign are sent, and an explicit `null` on `$storeId` takes the store away.

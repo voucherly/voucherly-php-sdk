@@ -28,6 +28,18 @@ final class PaymentGatewayAndReportServiceTest extends ServiceTestCase
         self::assertReadsEveryMember($json, $list);
     }
 
+    public function testListPaymentGatewaysByStoreExternalIds(): void
+    {
+        $this->respondWithSample('list-payment-gateway');
+        $params = new ListPaymentGatewayParams();
+        $params->storeExternalId1 = 'shop-1';
+        $params->storeExternalId2 = 'pos-2';
+
+        $this->client->paymentGateways->list($params);
+
+        $this->assertOperation('list-payment-gateway', [], 'storeExternalId1=shop-1&storeExternalId2=pos-2');
+    }
+
     public function testListPaymentGatewaysWithoutParameters(): void
     {
         $this->respondWithSample('list-payment-gateway');
