@@ -2900,22 +2900,24 @@ components:
           nullable: false
         expiration:
           type: string
-          description: The card's expiration date, typically in MM/YY format.
+          description: The card's expiration date, typically in MM/YY format. Empty when the payment gateway did not report it.
           nullable: false
         expirationMonth:
           type: integer
           format: int32
-          description: Two-digit number representing the card’s expiration month.
+          description: Two-digit number representing the card’s expiration month. Null when the payment gateway did not report the expiration.
+          nullable: true
           readOnly: true
         expirationYear:
           type: integer
           format: int32
-          description: Four-digit number representing the card’s expiration year.
+          description: Four-digit number representing the card’s expiration year. Null when the payment gateway did not report the expiration.
+          nullable: true
           readOnly: true
         product:
           type: string
-          description: The card product type (e.g., "Visa Classic", "Mastercard Gold").
-          nullable: false
+          description: The card product type (e.g., "Visa Classic", "Mastercard Gold"). Null when the payment gateway does not provide it.
+          nullable: true
         fingerprint:
           type: string
           description: The identifier the payment gateway gives to the card number, the same on every payment made with that card. It is unique only within the gateway that issued it, so compare two fingerprints only when the payment methods share the gateway. Null when the gateway does not provide one.

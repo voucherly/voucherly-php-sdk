@@ -20,22 +20,22 @@ class CreditCardInfo extends VoucherlyObject
     public ?string $pan;
 
     /**
-     * The card's expiration date, typically in MM/YY format.
+     * The card's expiration date, typically in MM/YY format. Empty when the payment gateway did not report it.
      */
     public ?string $expiration;
 
     /**
-     * Two-digit number representing the card’s expiration month.
+     * Two-digit number representing the card’s expiration month. Null when the payment gateway did not report the expiration.
      */
     public ?int $expirationMonth;
 
     /**
-     * Four-digit number representing the card’s expiration year.
+     * Four-digit number representing the card’s expiration year. Null when the payment gateway did not report the expiration.
      */
     public ?int $expirationYear;
 
     /**
-     * The card product type (e.g., "Visa Classic", "Mastercard Gold").
+     * The card product type (e.g., "Visa Classic", "Mastercard Gold"). Null when the payment gateway does not provide it.
      */
     public ?string $product;
 
