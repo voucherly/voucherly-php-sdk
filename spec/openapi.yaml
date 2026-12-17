@@ -726,7 +726,15 @@ paths:
                   redirectKoUrl: https://httpbin.org/get
                   language: it
                   country: IT
-                  shippingAddress: Via Alessandro Tadino 3, Milano
+                  shippingDetails:
+                    firstName: Mario
+                    lastName: Rossi
+                    address:
+                      line1: Via Alessandro Tadino 3
+                      postalCode: '20124'
+                      city: Milano
+                      province: MI
+                      country: IT
                   metadata:
                     orderId: order-123
                   lines:
@@ -1048,7 +1056,11 @@ paths:
       description: |
         Changes a Payment you created. The fields you leave out stay as they are.
 
-        `lines`, `customer`, the store and `referenceId` change only while the Payment is `Requested` and the customer has not started paying it: no part is paid, and no transaction is open at a payment gateway that would charge the old price. A payment page open on the Payment reloads with the new cart or at the new store. `metadata` changes in any status.
+        `lines`, `customer`, the store, `referenceId`, `billingDetails` and `shippingDetails` change only while the Payment is `Requested` and the customer has not started paying it: no part is paid, and no transaction is open at a payment gateway that would charge the old price. A payment page open on the Payment reloads with the new cart or at the new store. `metadata` changes in any status.
+
+        `billingDetails` and `shippingDetails` each replace the details the Payment has, whole: send the whole object every time. Sending either as `null` takes it away, while leaving it out keeps it. They never reload an open payment page.
+
+        With invoicing on, new `billingDetails` also decide the document of the Payment, as on creation: with the invoice on request, a `taxCode` or a `vatNumber` asks for the invoice and billing details without either go back to the scontrino. `invoice` in the answer says whether the data make an invoice.
 
         `storeId` or `store` moves the Payment to another store, found as on creation: `store` looks for the store by `externalId1`, then by `externalId2`, and creates it when none matches. Sending either as `null` takes the store away, while leaving both out keeps it. Unless the Payment has its own `paymentGatewayConfigurationId`, given on creation or by the API key, it takes the payment gateway configuration of the new store, or the default one of the merchant, and an open payment page shows the payment methods of that configuration. The store of a Payment that belongs to an order, a table or a reservation does not change.
 
@@ -1102,6 +1114,44 @@ paths:
                 summary: Take the store away, when the customer switches to shipping
                 value:
                   storeId: null
+              Billing and shipping:
+                summary: Send the billing and delivery details of the order as the customer fills them in
+                value:
+                  billingDetails:
+                    firstName: Mario
+                    lastName: Rossi
+                    email: mario.rossi@example.com
+                    phoneNumber: '+393331234567'
+                    address:
+                      line1: Via Alessandro Tadino 3
+                      postalCode: '20124'
+                      city: Milano
+                      province: MI
+                      country: IT
+                  shippingDetails:
+                    firstName: Mario
+                    lastName: Rossi
+                    company: Rossi srl
+                    address:
+                      line1: Via Torino 12
+                      postalCode: '20123'
+                      city: Milano
+                      province: MI
+                      country: IT
+              Invoice:
+                summary: Ask for the invoice to the customer's company
+                value:
+                  billingDetails:
+                    company: Rossi srl
+                    vatNumber: '12345678903'
+                    sdi: M5UXCR1
+                    email: amministrazione@rossisrl.it
+                    address:
+                      line1: Via Torino 12
+                      postalCode: '20123'
+                      city: Milano
+                      province: MI
+                      country: IT
       responses:
         '200':
           description: Returns the updated Payment.
@@ -3193,6 +3243,22 @@ components:
           readOnly: true
         metadata:
           $ref: '#/components/schemas/Metadata'
+        billingDetails:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentBillingDetails'
+          description: The billing details of the order, as you sent them, or as the customer wrote them on the payment page when you sent none. Returned by the requests that read the whole Payment, such as retrieve, create and update.
+          nullable: true
+        invoice:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentInvoice'
+          description: Whether your checkout should collect the data for an invoice, and what keeps the invoice from being issued. Returned by the requests that read the whole Payment, such as retrieve, create and update.
+          nullable: true
+          readOnly: true
+        shippingDetails:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentContactDetails'
+          description: The delivery details of the order, as you sent them. Returned by the requests that read the whole Payment, such as retrieve, create and update.
+          nullable: true
         transactions:
           type: array
           description: An array of Transaction objects representing all payment attempts and transactions associated with this Payment.
@@ -3359,7 +3425,173 @@ components:
           nullable: true
         shippingAddress:
           type: string
-          description: Purchase shipping address.
+          description: Purchase shipping address, as free text. Send `shippingDetails` instead.
+          deprecated: true
+          maxLength: 400
+          nullable: true
+        billingDetails:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentBillingDetails'
+          description: The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to, and the payment page does not ask the customer for them again.
+          nullable: true
+        shippingDetails:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentContactDetails'
+          description: The delivery details of the order. They are kept on the Payment and never copied to the Customer. Leave them out when the order is not shipped.
+          nullable: true
+      additionalProperties: false
+    Payments.PaymentContactDetails:
+      type: object
+      description: |
+        Who and where, as your order has them. Every field is optional, so you can send what your checkout holds while the customer is still typing.
+
+        Only the length of each field and the `country` code are checked: an email or a postal code half written does not fail the request. A blank field counts as missing, and an object with nothing in it counts as no object.
+      properties:
+        firstName:
+          type: string
+          maxLength: 100
+          nullable: true
+        lastName:
+          type: string
+          maxLength: 100
+          nullable: true
+        company:
+          type: string
+          maxLength: 200
+          nullable: true
+        email:
+          type: string
+          maxLength: 256
+          nullable: true
+        phoneNumber:
+          type: string
+          maxLength: 50
+          nullable: true
+        address:
+          $ref: '#/components/schemas/Payments.PaymentAddress'
+      additionalProperties: false
+    Payments.PaymentBillingDetails:
+      type: object
+      description: |
+        Who pays and where, as your order has them, and the data of the invoice when the customer asks for one. Every field is optional, so you can send what your checkout holds while the customer is still typing.
+
+        Only the length of each field and the `country` code are checked when you send them: a tax code half written does not fail the request. Whether the data make an invoice is checked when the Payment needs one, and `invoice.problem` of the Payment says what is missing.
+
+        A company is invoiced by `company` and `vatNumber`. A private customer by `firstName`, `lastName` and, in Italy, `taxCode`, with an `email` for the copy of the invoice. The invoice also needs the `address`, with `postalCode`, `city` and, in Italy, `province`.
+      properties:
+        firstName:
+          type: string
+          maxLength: 100
+          nullable: true
+        lastName:
+          type: string
+          maxLength: 100
+          nullable: true
+        company:
+          type: string
+          maxLength: 200
+          nullable: true
+        email:
+          type: string
+          maxLength: 256
+          nullable: true
+        phoneNumber:
+          type: string
+          maxLength: 50
+          nullable: true
+        address:
+          $ref: '#/components/schemas/Payments.PaymentAddress'
+        taxCode:
+          type: string
+          description: The codice fiscale of the customer, or of the company when it has one apart from the VAT number.
+          maxLength: 16
+          nullable: true
+        vatNumber:
+          type: string
+          description: The VAT number of the company. With one, the invoice goes to the company.
+          maxLength: 28
+          nullable: true
+        sdi:
+          type: string
+          description: The recipient code of the company at the SdI, which delivers the invoice to it.
+          maxLength: 7
+          nullable: true
+        pec:
+          type: string
+          description: The certified email the SdI delivers the invoice to, when the company has no `sdi`.
+          maxLength: 256
+          nullable: true
+      additionalProperties: false
+    Payments.PaymentInvoice:
+      type: object
+      description: The invoice of the Payment, as your checkout needs it to collect the invoice data.
+      properties:
+        availability:
+          type: string
+          enum:
+            - required
+            - onRequest
+            - unavailable
+          description: |
+            `required` when every Payment of this sales channel gets an invoice, so the billing details must make one before the customer can pay. `onRequest` when the customer chooses: send a `taxCode` or a `vatNumber` in the billing details to ask for it. `unavailable` when the merchant issues no invoice at checkout.
+        requested:
+          type: boolean
+          description: Whether the Payment asks for an invoice, or already has one.
+        problem:
+          type: string
+          enum:
+            - nameRequired
+            - addressRequired
+            - taxIdRequired
+            - vatNumberInvalid
+            - taxCodeInvalid
+            - sdiInvalid
+            - pecInvalid
+            - emailInvalid
+            - emailRequired
+            - nameTooLong
+            - addressTooLong
+            - postalCodeInvalid
+            - provinceInvalid
+          description: What in the billing details keeps the requested invoice from being issued, or `null` when nothing does. Until it is fixed, the payment page shows the reason and the customer cannot pay.
+          nullable: true
+      required:
+        - availability
+        - requested
+      additionalProperties: false
+    Payments.PaymentAddress:
+      type: object
+      description: A postal address.
+      nullable: true
+      properties:
+        line1:
+          type: string
+          description: The street and the street number.
+          maxLength: 200
+          nullable: true
+        line2:
+          type: string
+          description: Apartment, floor, building or any other detail of the address.
+          maxLength: 200
+          nullable: true
+        postalCode:
+          type: string
+          maxLength: 20
+          nullable: true
+        city:
+          type: string
+          maxLength: 100
+          nullable: true
+        province:
+          type: string
+          description: The code of the subdivision without the country prefix, such as `MI` for Milano.
+          maxLength: 50
+          nullable: true
+        country:
+          type: string
+          description: The ISO 3166-1 alpha-2 code of the country, such as `IT`.
+          minLength: 2
+          maxLength: 2
           nullable: true
       additionalProperties: false
     Payments.PaymentStatus:
@@ -3902,6 +4134,16 @@ components:
           nullable: true
         store:
           $ref: '#/components/schemas/CreatePaymentRequestStore'
+        billingDetails:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentBillingDetails'
+          description: The billing details of the order. They replace the ones of the Payment whole, and `null` takes them away. With the invoice on request, a `taxCode` or a `vatNumber` asks for the invoice instead of the scontrino, and leaving both out goes back to the scontrino.
+          nullable: true
+        shippingDetails:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentContactDetails'
+          description: The delivery details of the order. They replace the ones of the Payment whole, and `null` takes them away.
+          nullable: true
       additionalProperties: false
     UpdatePaymentRequestCustomer:
       type: object
@@ -5559,7 +5801,7 @@ components:
               value:
                 title: You can't update the payment because the customer is paying it.
                 status: 409
-                detail: A part of the Payment is paid, or a transaction is open at a gateway. Its Lines, Customer, Store and ReferenceId stay as they are.
+                detail: A part of the Payment is paid, or a transaction is open at a gateway. Its Lines, Customer, Store, ReferenceId, BillingDetails and ShippingDetails stay as they are.
                 code: PAYMENT_IN_PROGRESS
             Busy:
               summary: Another request is changing the price of the Payment
