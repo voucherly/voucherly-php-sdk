@@ -224,6 +224,21 @@ class Payment extends VoucherlyObject
     public ?array $metadata;
 
     /**
+     * The billing details of the order, as you sent them, or as the customer wrote them on the payment page when you sent none. Returned by the requests that read the whole Payment, such as retrieve, create and update.
+     */
+    public ?PaymentBillingDetails $billingDetails;
+
+    /**
+     * Whether your checkout should collect the data for an invoice, and what keeps the invoice from being issued. Returned by the requests that read the whole Payment, such as retrieve, create and update.
+     */
+    public ?PaymentInvoice $invoice;
+
+    /**
+     * The delivery details of the order, as you sent them. Returned by the requests that read the whole Payment, such as retrieve, create and update.
+     */
+    public ?PaymentContactDetails $shippingDetails;
+
+    /**
      * An array of Transaction objects representing all payment attempts and transactions associated with this Payment.
      *
      * @var null|list<Transaction>
@@ -252,6 +267,9 @@ class Payment extends VoucherlyObject
             'receipt' => Receipt::class,
             'refundReceipt' => Receipt::class,
             'metadata' => 'map',
+            'billingDetails' => PaymentBillingDetails::class,
+            'invoice' => PaymentInvoice::class,
+            'shippingDetails' => PaymentContactDetails::class,
             'transactions' => [Transaction::class],
             'discounts' => [PaymentDiscount::class],
             'lines' => [PaymentLine::class],

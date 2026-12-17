@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0 - 2026-12-17
+
+- `$billingDetails` and `$shippingDetails` on `CreatePaymentRequest`, `UpdatePaymentRequest` and `Payment`: the billing and delivery details of the order, with a `PaymentAddress`. On `UpdatePaymentRequest` each replaces the details of the Payment whole, and an explicit `null` takes them away.
+- `$billingDetails` is a `PaymentBillingDetails`, which also carries the invoice data `$taxCode`, `$vatNumber`, `$sdi` and `$pec`. With the invoice on request, a `$taxCode` or a `$vatNumber` asks for the invoice instead of the scontrino. `$shippingDetails` is a `PaymentContactDetails`.
+- `Payment::$invoice`, a `PaymentInvoice`: `$availability` says whether your checkout should collect the invoice data (`InvoiceAvailability`), `$requested` whether the Payment asks for an invoice, and `$problem` what in the billing details keeps it from being issued (`InvoiceProblem`).
+- `CreatePaymentRequest::$shippingAddress` is `@deprecated`: send `$shippingDetails` instead.
+
 ## 2.3.0 - 2026-12-13
 
 - `ListPaymentGatewayParams::$storeExternalId1` and `$storeExternalId2` list the PaymentGateways of a Store you know only by your own identifiers, looked up as on Payment creation.

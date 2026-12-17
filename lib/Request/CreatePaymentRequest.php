@@ -5,6 +5,8 @@ namespace VoucherlyApi\Request;
 use VoucherlyApi\Enum\CompletionMode;
 use VoucherlyApi\Enum\ExceedingAmountMode;
 use VoucherlyApi\Enum\PaymentMode;
+use VoucherlyApi\Model\PaymentBillingDetails;
+use VoucherlyApi\Model\PaymentContactDetails;
 use VoucherlyApi\VoucherlyObject;
 
 /**
@@ -176,9 +178,21 @@ class CreatePaymentRequest extends VoucherlyObject
     public ?string $country;
 
     /**
-     * Purchase shipping address.
+     * Purchase shipping address, as free text. Send `shippingDetails` instead.
+     *
+     * @deprecated
      */
     public ?string $shippingAddress;
+
+    /**
+     * The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to, and the payment page does not ask the customer for them again.
+     */
+    public ?PaymentBillingDetails $billingDetails;
+
+    /**
+     * The delivery details of the order. They are kept on the Payment and never copied to the Customer. Leave them out when the order is not shipped.
+     */
+    public ?PaymentContactDetails $shippingDetails;
 
     protected static function types(): array
     {
@@ -191,6 +205,8 @@ class CreatePaymentRequest extends VoucherlyObject
             'discounts' => [PaymentDiscountRequest::class],
             'store' => CreatePaymentRequestStore::class,
             'transactions' => [CreatePaymentRequestTransaction::class],
+            'billingDetails' => PaymentBillingDetails::class,
+            'shippingDetails' => PaymentContactDetails::class,
         ];
     }
 }

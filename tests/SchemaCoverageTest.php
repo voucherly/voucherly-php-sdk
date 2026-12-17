@@ -27,6 +27,8 @@ final class SchemaCoverageTest extends ServiceTestCase
         'Customers.ConsentRequest.channel' => 'ConsentChannel',
         'Customers.ConsentRequest.source' => 'ConsentSource',
         'Payments.PaymentDiscount.level' => 'DiscountLevel',
+        'Payments.PaymentInvoice.availability' => 'InvoiceAvailability',
+        'Payments.PaymentInvoice.problem' => 'InvoiceProblem',
     ];
 
     private const INCLUDE_ENUMS = [

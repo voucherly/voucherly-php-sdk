@@ -2,6 +2,8 @@
 
 namespace VoucherlyApi\Request;
 
+use VoucherlyApi\Model\PaymentBillingDetails;
+use VoucherlyApi\Model\PaymentContactDetails;
 use VoucherlyApi\VoucherlyObject;
 
 /**
@@ -44,6 +46,16 @@ class UpdatePaymentRequest extends VoucherlyObject
 
     public ?CreatePaymentRequestStore $store;
 
+    /**
+     * The billing details of the order. They replace the ones of the Payment whole, and `null` takes them away. With the invoice on request, a `taxCode` or a `vatNumber` asks for the invoice instead of the scontrino, and leaving both out goes back to the scontrino.
+     */
+    public ?PaymentBillingDetails $billingDetails;
+
+    /**
+     * The delivery details of the order. They replace the ones of the Payment whole, and `null` takes them away.
+     */
+    public ?PaymentContactDetails $shippingDetails;
+
     protected static function types(): array
     {
         return [
@@ -52,6 +64,8 @@ class UpdatePaymentRequest extends VoucherlyObject
             'metadata' => 'map',
             'customer' => UpdatePaymentRequestCustomer::class,
             'store' => CreatePaymentRequestStore::class,
+            'billingDetails' => PaymentBillingDetails::class,
+            'shippingDetails' => PaymentContactDetails::class,
         ];
     }
 }
