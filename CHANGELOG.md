@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0 - 2026-12-18
+
+- `PaymentGatewayList::$invoice`, a `PaymentGatewayListInvoice`: `$availability` (`InvoiceAvailability`) says whether your checkout should collect the invoice data, before any Payment exists.
+- `PaymentInvoice::$missing` lists what the invoice asked for still lacks, as `InvoiceMissingData` values (`name`, `taxId`, `address`, `email`, `sdi`, `pec`); empty when nothing is missing.
+- `PaymentInvoice::$availability` and `$problem`, with the `InvoiceProblem` enum, are removed, because the API no longer returns them: read the availability from `$client->paymentGateways->list()` and what is missing from `$missing`.
+- Billing details with a `$taxCode` or a `$vatNumber` that cannot make an invoice are refused with `VALIDATION_ERROR`, and `getParameter()` names the field to fix, such as `BillingDetails.TaxCode`.
+- A transaction while the invoice lacks data is refused with `INVOICE_DATA_REQUIRED`, with the list in `getExtensions()['missing']`.
+- `LineOrigin::COUPON`: the line is the gift product of a coupon.
+
 ## 2.4.0 - 2026-12-17
 
 - `$billingDetails` and `$shippingDetails` on `CreatePaymentRequest`, `UpdatePaymentRequest` and `Payment`: the billing and delivery details of the order, with a `PaymentAddress`. On `UpdatePaymentRequest` each replaces the details of the Payment whole, and an explicit `null` takes them away.

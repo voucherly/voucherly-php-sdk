@@ -3,7 +3,7 @@
 namespace VoucherlyApi\Enum;
 
 /**
- * `required` when every Payment of this sales channel gets an invoice, so the billing details must make one before the customer can pay. `onRequest` when the customer chooses: send a `taxCode` or a `vatNumber` in the billing details to ask for it. `unavailable` when the merchant issues no invoice at checkout.
+ * `required` when every Payment gets an invoice, so the billing details must make one before the customer can pay. `onRequest` when the customer chooses: send a `taxCode` or a `vatNumber` in the billing details to ask for it. `unavailable` when the Merchant issues no invoice at checkout, so your checkout shows no invoice fields.
  */
 final class InvoiceAvailability
 {

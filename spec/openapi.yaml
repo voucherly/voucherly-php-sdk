@@ -1920,6 +1920,7 @@ paths:
           description: |
             A dictionary with an `items` property that contains an array of PaymentGateway objects. Each entry in the array is a separate PaymentGateway object.
             `paymentGatewayConfigurationId` and `storeId` say which configuration and which Store the list was resolved for.
+            `invoice` says whether a new Payment would offer an invoice, so your checkout can show its invoice fields before creating the Payment.
             The customer's own balances come first, the Voucherly credit (`WALLET`) and then the prepaid amount of their company (`PREPAID`), so your checkout can list the options in this order.
           content:
             application/json:
@@ -3379,7 +3380,7 @@ components:
           $ref: '#/components/schemas/CreatePaymentRequestStore'
         transactions:
           type: array
-          description: Transactions to prepare on the Payment, each bound to a specific payment gateway. Use it to charge a gateway server-side instead of letting the customer pick one on the Checkout page.
+          description: Transactions to prepare on the Payment, each bound to a specific payment gateway. Use it to charge a gateway server-side instead of letting the customer pick one on the Checkout page. When the Merchant issues an invoice for the Payment and `billingDetails` lack data for it, the Payment is created and the transaction fails with `INVOICE_DATA_REQUIRED`, listing the data in `missing` as `invoice.missing` of the Payment does.
           nullable: true
           items:
             $ref: '#/components/schemas/CreatePaymentRequestTransaction'
@@ -3432,7 +3433,7 @@ components:
         billingDetails:
           allOf:
             - $ref: '#/components/schemas/Payments.PaymentBillingDetails'
-          description: The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to, and the payment page does not ask the customer for them again.
+          description: The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to. Where the Merchant offers the invoice at checkout (`invoice` of `GET /v1/payment_gateways` is `onRequest` or `required`), a `taxCode` or a `vatNumber` asks for it, and the billing details must then make one, or the request fails with `VALIDATION_ERROR` on the field to fix. The payment page shows them in its invoice form, where the customer can still correct them.
           nullable: true
         shippingDetails:
           allOf:
@@ -3522,9 +3523,9 @@ components:
           maxLength: 256
           nullable: true
       additionalProperties: false
-    Payments.PaymentInvoice:
+    Payments.InvoiceAvailability:
       type: object
-      description: The invoice of the Payment, as your checkout needs it to collect the invoice data.
+      description: The invoice the Merchant offers at checkout, before a Payment exists.
       properties:
         availability:
           type: string
@@ -3533,31 +3534,35 @@ components:
             - onRequest
             - unavailable
           description: |
-            `required` when every Payment of this sales channel gets an invoice, so the billing details must make one before the customer can pay. `onRequest` when the customer chooses: send a `taxCode` or a `vatNumber` in the billing details to ask for it. `unavailable` when the merchant issues no invoice at checkout.
+            `required` when every Payment gets an invoice, so the billing details must make one before the customer can pay. `onRequest` when the customer chooses: send a `taxCode` or a `vatNumber` in the billing details to ask for it. `unavailable` when the Merchant issues no invoice at checkout, so your checkout shows no invoice fields.
+      required:
+        - availability
+      additionalProperties: false
+    Payments.PaymentInvoice:
+      type: object
+      description: The invoice of the Payment. Whether to offer one at your checkout is `invoice` of `GET /v1/payment_gateways`, read before the Payment exists.
+      properties:
         requested:
           type: boolean
           description: Whether the Payment asks for an invoice, or already has one.
-        problem:
-          type: string
-          enum:
-            - nameRequired
-            - addressRequired
-            - taxIdRequired
-            - vatNumberInvalid
-            - taxCodeInvalid
-            - sdiInvalid
-            - pecInvalid
-            - emailInvalid
-            - emailRequired
-            - nameTooLong
-            - addressTooLong
-            - postalCodeInvalid
-            - provinceInvalid
-          description: What in the billing details keeps the requested invoice from being issued, or `null` when nothing does. Until it is fixed, the payment page shows the reason and the customer cannot pay.
-          nullable: true
+        missing:
+          type: array
+          items:
+            type: string
+            enum:
+              - name
+              - taxId
+              - address
+              - email
+              - sdi
+              - pec
+          description: |-
+            The billing data the invoice still lacks, when it is requested or the Merchant asks one for every Payment (`required` in `GET /v1/payment_gateways`), in this order: `name` is `company` or `firstName` and `lastName`, `taxId` is `taxCode` or `vatNumber`, `address` is the whole `address`, `email` is needed when there is no `vatNumber`. Empty when nothing is missing.
+            Creation and update refuse billing details that ask for the invoice and could not make one, so this lists data not sent yet, such as on a Payment created before the customer wrote them; `sdi` and `pec` appear only on Payments written before the Merchant offered the invoice.
+            While the list is not empty no transaction starts on the Payment: a request for one fails with `INVOICE_DATA_REQUIRED` and the same list in `missing`. Update the Payment with the data, or let the customer write them on the payment page or in the receipt and invoice element of Voucherly.js.
       required:
-        - availability
         - requested
+        - missing
       additionalProperties: false
     Payments.PaymentAddress:
       type: object
@@ -4010,10 +4015,12 @@ components:
         - `Standard`: the line was part of the original order.
         - `TableUpsell`: the line was added by an upselling proposal accepted while paying at the table.
         - `LiveOffer`: the product of the line was added to the cart from an upselling popup of Voucherly Marketing, in the session named by the `voucherly_marketing_session` metadata. Voucherly sets it when the payment is created.
+        - `Coupon`: the line is the gift product of a coupon passed by `couponCode` in `discounts`, added by Voucherly with `isGift` set.
       enum:
         - Standard
         - TableUpsell
         - LiveOffer
+        - Coupon
       type: string
     Payments.PaymentLine.Unit:
       type: object
@@ -4137,7 +4144,7 @@ components:
         billingDetails:
           allOf:
             - $ref: '#/components/schemas/Payments.PaymentBillingDetails'
-          description: The billing details of the order. They replace the ones of the Payment whole, and `null` takes them away. With the invoice on request, a `taxCode` or a `vatNumber` asks for the invoice instead of the scontrino, and leaving both out goes back to the scontrino.
+          description: The billing details of the order. They replace the ones of the Payment whole, and `null` takes them away. With the invoice on request, a `taxCode` or a `vatNumber` asks for the invoice instead of the scontrino, and leaving both out goes back to the scontrino. Billing details that ask for the invoice must make one, as on creation, or the update fails with `VALIDATION_ERROR` on the field to fix. The customer may have corrected them on the payment page or in the receipt and invoice element of Voucherly.js, so read `billingDetails` of the Payment first and send those, or the customer's corrections are lost.
           nullable: true
         shippingDetails:
           allOf:
@@ -4999,6 +5006,11 @@ components:
           description: The ID of the Store the configuration was resolved for, found by `storeId`, `storeExternalId1` or `storeExternalId2`. `null` when none of them was given, or when no Store has that `storeExternalId1` or `storeExternalId2` and Payment creation would make a new one.
           nullable: true
           example: sto_01jkqh8ksaeszr3kme0vcq0hbz
+        invoice:
+          allOf:
+            - $ref: '#/components/schemas/Payments.InvoiceAvailability'
+          description: The invoice a new Payment of the Merchant would offer, so your checkout can show its invoice fields before the Payment exists. It depends on the Merchant and the environment only, not on the configuration or the Store.
+          nullable: false
         items:
           type: array
           description: An array of PaymentGateway objects representing all available PaymentGateways.

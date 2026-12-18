@@ -20,6 +20,11 @@ class PaymentGatewayList extends VoucherlyObject
     public ?string $storeId;
 
     /**
+     * The invoice a new Payment of the Merchant would offer, so your checkout can show its invoice fields before the Payment exists. It depends on the Merchant and the environment only, not on the configuration or the Store.
+     */
+    public ?PaymentGatewayListInvoice $invoice;
+
+    /**
      * An array of PaymentGateway objects representing all available PaymentGateways.
      *
      * @var null|list<PaymentGateway>
@@ -29,6 +34,7 @@ class PaymentGatewayList extends VoucherlyObject
     protected static function types(): array
     {
         return [
+            'invoice' => PaymentGatewayListInvoice::class,
             'items' => [PaymentGateway::class],
         ];
     }

@@ -15,6 +15,7 @@ const GROUPS = ['Payments', 'Customers', 'Stores', 'PaymentGateways', 'Receipts'
 const RENAMES = [
     'CompanyAddressForExternalApi' => 'CompanyAddress',
     'PaymentGateways.GetPaymentGatewaysResponse' => 'PaymentGatewayList',
+    'Payments.InvoiceAvailability' => 'PaymentGatewayListInvoice',
 ];
 
 // Schemas that are not classes of their own: Id is a string, Metadata a map, the problem details are read by the exceptions.
@@ -39,8 +40,8 @@ const INLINE_ENUMS = [
     'Customers.ConsentRequest.channel' => 'ConsentChannel',
     'Customers.ConsentRequest.source' => 'ConsentSource',
     'Payments.PaymentDiscount.level' => 'DiscountLevel',
-    'Payments.PaymentInvoice.availability' => 'InvoiceAvailability',
-    'Payments.PaymentInvoice.problem' => 'InvoiceProblem',
+    'Payments.InvoiceAvailability.availability' => 'InvoiceAvailability',
+    'Payments.PaymentInvoice.missing' => 'InvoiceMissingData',
 ];
 
 const INCLUDE_ENUMS = [

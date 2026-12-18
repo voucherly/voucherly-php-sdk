@@ -131,7 +131,7 @@ class CreatePaymentRequest extends VoucherlyObject
     public ?CreatePaymentRequestStore $store;
 
     /**
-     * Transactions to prepare on the Payment, each bound to a specific payment gateway. Use it to charge a gateway server-side instead of letting the customer pick one on the Checkout page.
+     * Transactions to prepare on the Payment, each bound to a specific payment gateway. Use it to charge a gateway server-side instead of letting the customer pick one on the Checkout page. When the Merchant issues an invoice for the Payment and `billingDetails` lack data for it, the Payment is created and the transaction fails with `INVOICE_DATA_REQUIRED`, listing the data in `missing` as `invoice.missing` of the Payment does.
      *
      * @var null|list<CreatePaymentRequestTransaction>
      */
@@ -185,7 +185,7 @@ class CreatePaymentRequest extends VoucherlyObject
     public ?string $shippingAddress;
 
     /**
-     * The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to, and the payment page does not ask the customer for them again.
+     * The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to. Where the Merchant offers the invoice at checkout (`invoice` of `GET /v1/payment_gateways` is `onRequest` or `required`), a `taxCode` or a `vatNumber` asks for it, and the billing details must then make one, or the request fails with `VALIDATION_ERROR` on the field to fix. The payment page shows them in its invoice form, where the customer can still correct them.
      */
     public ?PaymentBillingDetails $billingDetails;
 

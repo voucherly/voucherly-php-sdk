@@ -2,29 +2,26 @@
 
 namespace VoucherlyApi\Model;
 
-use VoucherlyApi\Enum\InvoiceAvailability;
-use VoucherlyApi\Enum\InvoiceProblem;
+use VoucherlyApi\Enum\InvoiceMissingData;
 use VoucherlyApi\VoucherlyObject;
 
 /**
- * The invoice of the Payment, as your checkout needs it to collect the invoice data.
+ * The invoice of the Payment. Whether to offer one at your checkout is `invoice` of `GET /v1/payment_gateways`, read before the Payment exists.
  */
 class PaymentInvoice extends VoucherlyObject
 {
-    /**
-     * `required` when every Payment of this sales channel gets an invoice, so the billing details must make one before the customer can pay. `onRequest` when the customer chooses: send a `taxCode` or a `vatNumber` in the billing details to ask for it. `unavailable` when the merchant issues no invoice at checkout.
-     * One of the {@see InvoiceAvailability} constants.
-     */
-    public ?string $availability;
-
     /**
      * Whether the Payment asks for an invoice, or already has one.
      */
     public ?bool $requested;
 
     /**
-     * What in the billing details keeps the requested invoice from being issued, or `null` when nothing does. Until it is fixed, the payment page shows the reason and the customer cannot pay.
-     * One of the {@see InvoiceProblem} constants.
+     * The billing data the invoice still lacks, when it is requested or the Merchant asks one for every Payment (`required` in `GET /v1/payment_gateways`), in this order: `name` is `company` or `firstName` and `lastName`, `taxId` is `taxCode` or `vatNumber`, `address` is the whole `address`, `email` is needed when there is no `vatNumber`. Empty when nothing is missing.
+     * Creation and update refuse billing details that ask for the invoice and could not make one, so this lists data not sent yet, such as on a Payment created before the customer wrote them; `sdi` and `pec` appear only on Payments written before the Merchant offered the invoice.
+     * While the list is not empty no transaction starts on the Payment: a request for one fails with `INVOICE_DATA_REQUIRED` and the same list in `missing`. Update the Payment with the data, or let the customer write them on the payment page or in the receipt and invoice element of Voucherly.js.
+     * Each item is one of the {@see InvoiceMissingData} constants.
+     *
+     * @var null|list<string>
      */
-    public ?string $problem;
+    public ?array $missing;
 }

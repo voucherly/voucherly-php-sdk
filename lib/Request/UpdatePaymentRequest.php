@@ -47,7 +47,7 @@ class UpdatePaymentRequest extends VoucherlyObject
     public ?CreatePaymentRequestStore $store;
 
     /**
-     * The billing details of the order. They replace the ones of the Payment whole, and `null` takes them away. With the invoice on request, a `taxCode` or a `vatNumber` asks for the invoice instead of the scontrino, and leaving both out goes back to the scontrino.
+     * The billing details of the order. They replace the ones of the Payment whole, and `null` takes them away. With the invoice on request, a `taxCode` or a `vatNumber` asks for the invoice instead of the scontrino, and leaving both out goes back to the scontrino. Billing details that ask for the invoice must make one, as on creation, or the update fails with `VALIDATION_ERROR` on the field to fix. The customer may have corrected them on the payment page or in the receipt and invoice element of Voucherly.js, so read `billingDetails` of the Payment first and send those, or the customer's corrections are lost.
      */
     public ?PaymentBillingDetails $billingDetails;
 
