@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.6.0 - 2026-12-22
+
+- `$client->payments->checkout()` answers what the Payment Component would offer to pay a Payment built from a `PaymentCheckoutRequest`, without creating it: a `PaymentCheckout` with the payment gateways it would show, as `CheckoutPaymentGateway`, the customer's credit (`CheckoutWallet`) and prepaid amount (`CheckoutPrepaid`), the amounts (`PaymentCheckoutAmounts`), the lines, the discounts and the invoice availability. No property is required, and an empty request returns the catalog of the configuration.
+- `$client->payments->retrieveCheckout()` answers the same for what is left to pay of a saved Payment, and throws `ConflictException` with `PAYMENT_CLOSED` when the Payment is no longer requested.
+- `$client->payments->quote()` and `PaymentQuote` are removed, because the API no longer has the operation: call `checkout()` instead.
+- `PaymentGatewayList::$invoice`, `$storeId` and `$paymentGatewayConfigurationId` are removed, because the API no longer returns them: read them from `checkout()`.
+- `PaymentDiscountRequest::$promotion`, a `PaymentDiscountPromotion` with `$externalId`, `$name`, `$description` and `$code`, names the promotion of your system behind a discount. It replaces `$discountName` and `$discountDescription`, which are removed.
+- `ConfirmPaymentRequest::$discounts`, as `ConfirmPaymentRequestDiscount`: with `$lines`, what each discount you declared with a `promotion.externalId` takes off the order once it is changed. A missing or extra one fails with `DISCOUNTS_MISMATCH`.
+- `PaymentDiscount::$origin` says who prices the discount again when the order changes (`DiscountOrigin`: `Creator`, `Coupon`, `LoyaltySystem`), and `$confirmedAmount` what it is worth after a confirmation with lines.
+
 ## 2.5.0 - 2026-12-18
 
 - `PaymentGatewayList::$invoice`, a `PaymentGatewayListInvoice`: `$availability` (`InvoiceAvailability`) says whether your checkout should collect the invoice data, before any Payment exists.

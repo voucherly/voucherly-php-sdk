@@ -3,9 +3,10 @@
 namespace VoucherlyApi\Service;
 
 use VoucherlyApi\Model\Payment;
-use VoucherlyApi\Model\PaymentQuote;
+use VoucherlyApi\Model\PaymentCheckout;
 use VoucherlyApi\Request\ConfirmPaymentRequest;
 use VoucherlyApi\Request\CreatePaymentRequest;
+use VoucherlyApi\Request\PaymentCheckoutRequest;
 use VoucherlyApi\Request\RefundPaymentRequest;
 use VoucherlyApi\Request\RetrievePaymentParams;
 use VoucherlyApi\Request\UpdatePaymentRequest;
@@ -21,12 +22,20 @@ final class PaymentService extends AbstractService
     }
 
     /**
-     * Quote a Payment.
-     * Prices the body of a Payment without creating it.
+     * Check out a Payment.
+     * Answers what the Payment Component would offer to pay a Payment built from this body, without creating it: the payment methods it would show, the customer's credit and prepaid amount, the amounts priced as on creation and whether an invoice is offered.
      */
-    public function quote(CreatePaymentRequest $request): PaymentQuote
+    public function checkout(PaymentCheckoutRequest $request): PaymentCheckout
     {
-        return PaymentQuote::constructFrom($this->requestJson('POST', '/v1/payments/quote', $request));
+        return PaymentCheckout::constructFrom($this->requestJson('POST', '/v1/payments/checkout', $request));
+    }
+
+    /**
+     * Retrieve the checkout of a Payment.
+     */
+    public function retrieveCheckout(string $id): PaymentCheckout
+    {
+        return PaymentCheckout::constructFrom($this->requestJson('GET', self::path('/v1/payments/%s/checkout', $id)));
     }
 
     /**

@@ -185,7 +185,7 @@ class CreatePaymentRequest extends VoucherlyObject
     public ?string $shippingAddress;
 
     /**
-     * The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to. Where the Merchant offers the invoice at checkout (`invoice` of `GET /v1/payment_gateways` is `onRequest` or `required`), a `taxCode` or a `vatNumber` asks for it, and the billing details must then make one, or the request fails with `VALIDATION_ERROR` on the field to fix. The payment page shows them in its invoice form, where the customer can still correct them.
+     * The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to. Where the Merchant offers the invoice at checkout (`invoice` of `POST /v1/payments/checkout` is `onRequest` or `required`), a `taxCode` or a `vatNumber` asks for it, and the billing details must then make one, or the request fails with `VALIDATION_ERROR` on the field to fix. The payment page shows them in its invoice form, where the customer can still correct them.
      */
     public ?PaymentBillingDetails $billingDetails;
 
