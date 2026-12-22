@@ -715,8 +715,10 @@ paths:
                         name: Muffin
                         lineType: Food
                   discounts:
-                    - discountName: Coupon XSDWFE
-                      amount: 200
+                    - amount: 200
+                      promotion:
+                        externalId: cart_rule_7
+                        name: Coupon XSDWFE
               Existing customer:
                 summary: Create payment for an existing customer
                 value:
@@ -747,8 +749,10 @@ paths:
                         lineType: Food
                         taxRate: 10
                   discounts:
-                    - discountName: Coupon XSDWFE
-                      amount: 200
+                    - amount: 200
+                      promotion:
+                        externalId: cart_rule_7
+                        name: Coupon XSDWFE
               Customer from your system:
                 summary: Create payment for a customer identified by your own user ID
                 value:
@@ -1139,8 +1143,10 @@ paths:
                         name: Consegna
                         externalId: shipping
                   discounts:
-                    - discountName: Sconto fedeltà
-                      amount: 300
+                    - amount: 300
+                      promotion:
+                        externalId: loyalty_gold
+                        name: Sconto fedeltà
               Order placed:
                 summary: Set the reference and the customer once the order exists
                 value:
@@ -3972,21 +3978,17 @@ components:
       additionalProperties: false
     Payments.PaymentDiscount.Request:
       type: object
+      description: A discount carries either a `couponCode`, a coupon of Voucherly that Voucherly names and prices, or an `amount` with the `promotion` of your system behind it, as a line carries either a `productId` or a `product`.
       properties:
-        discountName:
-          type: string
-          description: The discount’s name, meant to be displayable to the customer. Not allowed with `couponCode`.
-          maxLength: 100
-          nullable: false
-        discountDescription:
-          type: string
-          description: The discount’s description. Use this field to optionally store a long form explanation of the discount for your own rendering purposes. Not allowed with `couponCode`.
-          maxLength: 400
-          nullable: true
         amount:
           type: integer
           description: A positive integer in cents taken off the subtotal, the sum of the lines after their own discounts. Voucherly spreads it on every line except gifts, in proportion to their amount, to split it by VAT rate on the receipt and between food and non-food. Required unless the discount carries a `couponCode`. The `amount` of all the discounts adds up to at most the sum of the lines after their own discounts, or the Payment is refused with a 400 whose `parameter` is `Discounts`.
           format: int32
+          nullable: true
+        promotion:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentDiscount.Promotion'
+          description: The promotion of your system behind the discount, which names it to the customer. Required with an `amount`, not allowed with `couponCode`.
           nullable: true
         couponCode:
           type: string
@@ -3995,6 +3997,33 @@ components:
           maxLength: 40
           nullable: true
           example: BENVENUTO
+      additionalProperties: false
+    Payments.PaymentDiscount.Promotion:
+      type: object
+      description: A promotion of your system, such as a cart rule or a coupon of your shop, as `product` describes the product of a line.
+      properties:
+        externalId:
+          type: string
+          description: The ID of the promotion in your system. A promotion applies once to an order, so two discounts of a Payment cannot share it, case ignored, or the request is refused with a 400 whose `parameter` is `Discounts`. A confirmation with `lines` finds the discount by it and sends back what it is worth on the order as delivered. Returned as the `externalId1` of the discount, as `product.externalId` is returned as the `productExternalId1` of a line.
+          maxLength: 100
+          nullable: true
+          example: cart_rule_4
+        name:
+          type: string
+          description: The name of the promotion, displayable to the customer. Required, except at confirmation for a discount the Payment already has. Returned as the `discountName` of the discount.
+          maxLength: 100
+          example: 10% sul ritiro in negozio
+        description:
+          type: string
+          description: A longer explanation of the promotion. Returned as the `discountDescription` of the discount.
+          maxLength: 400
+          nullable: true
+        code:
+          type: string
+          description: The code the customer entered in your shop to get the promotion. The payment page shows it among the codes applied, next to `name`, with nothing to remove it. Voucherly does not validate it. Returned as the `externalCouponCode` of the discount.
+          maxLength: 100
+          nullable: true
+          example: PICKING10
       additionalProperties: false
     Payments.PaymentDiscount:
       type: object
@@ -4013,10 +4042,22 @@ components:
           enum:
             - Line
             - Subtotal
+        origin:
+          type: string
+          description: Who prices the discount again when the order changes. `Creator` is a discount you declared, which a confirmation with `lines` sends back with what it is worth on the order as delivered, when you declared it with a `promotion.externalId`. `Coupon` is a Voucherly coupon, which Voucherly prices again. `LoyaltySystem` is a promotion of the merchant's loyalty system or POS, which that system prices again.
+          enum:
+            - Creator
+            - Coupon
+            - LoyaltySystem
         amount:
           type: integer
           description: In cents, what the discount is worth. A discount of `level` `Subtotal` comes off the sum of the lines; one of `level` `Line` is already in their `discountAmount` and is not taken off again.
           format: int32
+        confirmedAmount:
+          type: integer
+          format: int32
+          description: In cents, what the discount is worth on what a confirmation with `lines` delivered, as `confirmedFinalAmount` is for a line. `null` while it is worth its `amount`, before such a confirmation or when the confirmation leaves it whole. A discount you added at confirmation has `amount` `0` and is worth this. The lines confirmed, less the `confirmedAmount` of the discounts of `level` `Subtotal`, make the `confirmedAmount` of the Payment.
+          nullable: true
         externalId1:
           type: string
           description: Primary external reference for the discount, used by Voucherly to reconcile it across systems and to correctly compute reporting.
@@ -4031,7 +4072,7 @@ components:
           nullable: true
         externalCouponCode:
           type: string
-          description: The code of a promotion priced by the merchant's POS, such as one the customer entered at the table. Voucherly passes it back to the POS and does not validate it.
+          description: The code the customer entered to get this discount, outside Voucherly. Either the code of a discount you declared, as passed in the `promotion.code` of a discount of the request, or the code of a promotion priced by the merchant's POS, such as one entered at the table, which Voucherly passes back to the POS. Voucherly does not validate it.
           nullable: true
         points:
           type: integer
@@ -5529,9 +5570,17 @@ components:
           type: array
           description: |
             Every line of the Payment with the quantity delivered, `0` for a line not delivered. Each one is paired with a line of the Payment by your own `externalId` first and, when it is not sent, by product: `productId`, then `product.externalId`, then product name and variant, in any order; lines sharing the same product are paired in order of appearance, which is why sending your own `externalId` is the safe choice.
-            Prices stay the ones ordered, a discount on the whole line follows the quantity, and the discounts of the Payment are applied to the amount delivered. The one way a line can cost more than ordered is `pieces`, on a line created with `product.unit`: their amounts replace the ordered price, within what the `PreauthorizationMargin` line authorised. The line keeps what was ordered and carries the result in `confirmedQuantity`, `confirmedFinalAmount` and `confirmedPieces`. A line missing or matching no line of the Payment fails with `LINES_MISMATCH`; a quantity above the ordered one fails with `QUANTITY_EXCEEDS_ORDERED`. The `PreauthorizationMargin` line is the exception: leave it out, or send it with quantity `0`.
+            Prices stay the ones ordered, a discount on the whole line follows the quantity, and the discounts of the Payment are applied to the amount delivered: a discount of `level` `Subtotal` stays whole, unless you send it back in `discounts`. The one way a line can cost more than ordered is `pieces`, on a line created with `product.unit`: their amounts replace the ordered price, within what the `PreauthorizationMargin` line authorised. The line keeps what was ordered and carries the result in `confirmedQuantity`, `confirmedFinalAmount` and `confirmedPieces`. A line missing or matching no line of the Payment fails with `LINES_MISMATCH`; a quantity above the ordered one fails with `QUANTITY_EXCEEDS_ORDERED`. The `PreauthorizationMargin` line is the exception: leave it out, or send it with quantity `0`.
           items:
             $ref: '#/components/schemas/ConfirmPaymentRequest.Line'
+          nullable: true
+        discounts:
+          type: array
+          description: |
+            Only with `lines`: the discounts you declared at creation with a `promotion.externalId`, each with what your system takes off the order once it is changed. Voucherly cannot price them again, since their rules are yours: a percentage of the cart that drops with the goods removed comes back lower, one the merchant raised or added after the order was placed comes back higher or new. Every discount you declared with a `promotion.externalId` must come back, with `amount` `0` when it no longer applies, or the confirmation fails with `DISCOUNTS_MISMATCH`; one you declared without it stays whole. Together they never take off more than the lines delivered.
+            Coupons of Voucherly and promotions of the merchant's loyalty system are priced by Voucherly and are not sent back: sending one fails with `DISCOUNTS_MISMATCH`.
+          items:
+            $ref: '#/components/schemas/ConfirmPaymentRequest.Discount'
           nullable: true
         finalAmount:
           type: integer
@@ -5588,6 +5637,22 @@ components:
           nullable: true
       required:
         - quantity
+      additionalProperties: false
+    ConfirmPaymentRequest.Discount:
+      type: object
+      description: A discount you declared, in the shape of the creation.
+      properties:
+        amount:
+          type: integer
+          format: int32
+          description: In cents, what the discount takes off the order as delivered, `0` when it no longer applies. It may be lower or higher than at creation.
+        promotion:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentDiscount.Promotion'
+          description: The promotion behind the discount, found by its `externalId`, case ignored, which is therefore required. An `externalId` no discount of the Payment carries adds a discount the merchant gave after the order was placed, and then requires `name`. For a discount the Payment already has, `name`, `description` and `code` are ignored.
+      required:
+        - amount
+        - promotion
       additionalProperties: false
     Payments.RefundMode:
       description: |
