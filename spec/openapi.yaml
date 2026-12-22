@@ -975,42 +975,93 @@ paths:
                     detail: Another Customer already has the reference passed as Customer.ReferenceId.
                     code: CUSTOMER_REFERENCE_ID_ALREADY_EXISTS
                     customerId: cs_YZOJp96qKlW
-  /v1/payments/quote:
+  /v1/payments/checkout:
     post:
       tags:
         - payment
-      operationId: quote-payment
-      summary: Quote a Payment
+      operationId: checkout-payment
+      summary: Check out a Payment
       description: |
-        Prices the body of a Payment without creating it: the lines at the prices Voucherly resolves, the delivery fee and the coupons passed by `couponCode` in `discounts`. Use it to show the customer the total the Payment will have before it is created. A coupon that does not apply answers the same 400 as Create a Payment.
+        Answers what the Payment Component would offer to pay a Payment built from this body, without creating it: the payment methods it would show, the customer's credit and prepaid amount, the amounts priced as on creation and whether an invoice is offered. Call it from your own checkout to draw only the options the Payment Component will really offer: a method below its minimum, such as PayPal Pay Later under 20 €, is left out.
+
+        The body is the one of Create a Payment, and no field is required, `mode` included: a missing `mode` is `Payment`. The lines, the discounts, `paymentGatewayConfigurationId` or the store, `companyId` or `company`, `customerId` and `referenceDate` decide the answer. `customer`, the addresses, the redirects, `callbackUrl`, `referenceId`, `metadata` and `isAutoConfirm` are ignored, since your checkout may still be filling them in.
+
+        The customer is only `customerId`: a `customer` without an ID is never matched to an existing Customer by email here, so whoever types the email of one of your customers does not see their credit. A store unknown by `store.externalId1` is not created: the answer is the one of the default configuration.
+
+        Without lines the answer is the catalog of the configuration: every method it has, with no limit by amount, the credit and the prepaid amount without their figures, and `amounts`, `lines` and `discounts` set to `null`. An empty body is the cheapest way to read `invoice` before a cart exists.
+
+        Once a part of the Payment is paid, call Retrieve the checkout of a Payment instead.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreatePaymentRequest'
-            example:
-              mode: Payment
-              redirectOkUrl: https://www.example.com/ok
-              redirectKoUrl: https://www.example.com/ko
-              lines:
-                - quantity: 1
-                  unitAmount: 1000
-                  product:
-                    name: Pizza Margherita
-              discounts:
-                - couponCode: BENVENUTO
+              $ref: '#/components/schemas/CheckoutPaymentRequest'
+            examples:
+              Cart:
+                summary: The checkout of a cart
+                value:
+                  customerId: cs_5vY3nKp8QwR
+                  store:
+                    externalId1: shop-1
+                  lines:
+                    - quantity: 1
+                      unitAmount: 1500
+                      product:
+                        name: Pizza Margherita
+                        lineType: Food
+                  discounts:
+                    - couponCode: BENVENUTO
+              Empty:
+                summary: The catalog and the invoice, before a cart exists
+                value: {}
       responses:
         '200':
-          description: Returns the amounts, the lines and the discounts the Payment would have.
+          description: Returns what the Payment Component would offer for the Payment.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaymentQuote'
+                $ref: '#/components/schemas/PaymentCheckout'
         '400':
           $ref: '#/components/responses/CreatePaymentBadRequest'
         '404':
           $ref: '#/components/responses/ReferenceNotFound'
+  /v1/payments/{id}/checkout:
+    get:
+      tags:
+        - payment
+      operationId: retrieve-payment-checkout
+      summary: Retrieve the checkout of a Payment
+      description: |
+        Answers what the Payment Component offers to pay what is left of a saved Payment, in the shape of Check out a Payment. Call it after a partial payment, when the lines and the billing details of the Payment are locked; until then, Check out a Payment with your cart is the exact answer.
+
+        After a transaction that failed with a system error, the account the Merchant set as fallback for that payment gateway is offered too, as in the Payment Component.
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Returns what the Payment Component offers for the Payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentCheckout'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The Payment is no longer requested, so nothing is left to pay it with.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                Closed:
+                  value:
+                    title: The payment is closed.
+                    status: 409
+                    detail: Once a Payment is no longer requested nothing is left to pay it with.
+                    code: PAYMENT_CLOSED
   /v1/payments/{id}:
     get:
       tags:
@@ -1919,8 +1970,7 @@ paths:
         '200':
           description: |
             A dictionary with an `items` property that contains an array of PaymentGateway objects. Each entry in the array is a separate PaymentGateway object.
-            `paymentGatewayConfigurationId` and `storeId` say which configuration and which Store the list was resolved for.
-            `invoice` says whether a new Payment would offer an invoice, so your checkout can show its invoice fields before creating the Payment.
+            The list is the catalogue of the configuration, and does not know the Payment: what your checkout can offer for a cart, and whether to offer an invoice, is `POST /v1/payments/checkout`.
             The customer's own balances come first, the Voucherly credit (`WALLET`) and then the prepaid amount of their company (`PREPAID`), so your checkout can list the options in this order.
           content:
             application/json:
@@ -3433,12 +3483,165 @@ components:
         billingDetails:
           allOf:
             - $ref: '#/components/schemas/Payments.PaymentBillingDetails'
-          description: The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to. Where the Merchant offers the invoice at checkout (`invoice` of `GET /v1/payment_gateways` is `onRequest` or `required`), a `taxCode` or a `vatNumber` asks for it, and the billing details must then make one, or the request fails with `VALIDATION_ERROR` on the field to fix. The payment page shows them in its invoice form, where the customer can still correct them.
+          description: The billing details of the order. They are kept on the Payment and never copied to the Customer, and installment lenders such as FLOA read them before the Customer's own details. With invoicing on, they are also whom the invoice goes to. Where the Merchant offers the invoice at checkout (`invoice` of `POST /v1/payments/checkout` is `onRequest` or `required`), a `taxCode` or a `vatNumber` asks for it, and the billing details must then make one, or the request fails with `VALIDATION_ERROR` on the field to fix. The payment page shows them in its invoice form, where the customer can still correct them.
           nullable: true
         shippingDetails:
           allOf:
             - $ref: '#/components/schemas/Payments.PaymentContactDetails'
           description: The delivery details of the order. They are kept on the Payment and never copied to the Customer. Leave them out when the order is not shipped.
+          nullable: true
+      additionalProperties: false
+    CheckoutPaymentRequest:
+      type: object
+      description: Request body for checking out a Payment. It takes the fields of Create a Payment, none of them required, and a missing `mode` is `Payment`.
+      properties:
+        referenceId:
+          type: string
+          description: A unique string to reference the Payment. This can be a customer ID, a cart ID, or similar, and can be used to reconcile the Payment with your internal systems.
+          nullable: true
+        referenceDate:
+          type: string
+          format: date
+          description: The date this Payment refers to in your own system, when it differs from the date it is created on.
+          nullable: true
+        mode:
+          $ref: '#/components/schemas/Payments.PaymentMode'
+        companyId:
+          type: string
+          description: |
+            The ID of the Company of the Customer of this Payment. If empty, the Company associated with the Customer will be used, if one exists.
+
+            You cannot specify both `company` and `companyId`. A Company that doesn't exist, or of another merchant, answers 404.
+          nullable: true
+        company:
+          $ref: '#/components/schemas/CreatePaymentRequestCompany'
+        customerId:
+          type: string
+          description: The ID of an existing Customer of this Payment.
+          nullable: true
+        customer:
+          $ref: '#/components/schemas/CreatePaymentRequestCustomer'
+        customerEmail:
+          type: string
+          description: The email address of the customer associated with this Payment. Send `customer.email` instead.
+          deprecated: true
+          nullable: true
+        customerFirstName:
+          type: string
+          description: The first name of the customer associated with this Payment. Send `customer.firstName` instead.
+          deprecated: true
+          nullable: true
+        customerLastName:
+          type: string
+          description: The last name of the customer associated with this Payment. Send `customer.lastName` instead.
+          deprecated: true
+          nullable: true
+        customerPhoneNumber:
+          type: string
+          description: The phone number of the customer associated with this Payment. Send `customer.phoneNumber` instead.
+          deprecated: true
+          nullable: true
+        customerPaymentMethodId:
+          type: string
+          description: The ID of the Customer's PaymentMethod to attach to this Payment.
+          nullable: true
+        selectedPaymentGatewayId:
+          type: string
+          description: Default PaymentGateway used for the first transaction.
+          nullable: true
+        paymentGatewayConfigurationId:
+          type: string
+          description: 'The ID of the PaymentGatewayConfiguration to use for this Payment, in the form `pgc_01kg2gestgepdbmsn7hs6bsrwp`. Use it when the same gateway is configured more than once and you need a specific configuration. When omitted, the configuration is resolved in this order: the default configuration of the API key used for the request, then the one of the Store the Payment refers to, then the Merchant default configuration.'
+          nullable: true
+          example: pgc_01kg2gestgepdbmsn7hs6bsrwp
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        lines:
+          type: array
+          description: An array of PaymentLine objects representing the line items (products or services) to include in this Payment. Each line must reference a product either by `productId`, by an inline `product` object, or both (in which case the inline `product` overrides the referenced Product configuration).
+          items:
+            $ref: '#/components/schemas/Payments.PaymentLine.Request'
+        discounts:
+          type: array
+          description: The discounts of this Payment. A discount either states its own `amount`, taken off the subtotal, or carries only a `couponCode` that Voucherly prices. Not allowed with `mode` `Wallet` or `Setup`, nor on a Payment without lines.
+          items:
+            $ref: '#/components/schemas/Payments.PaymentDiscount.Request'
+        allowPromotions:
+          type: boolean
+          description: Lets the customer apply promotion codes, loyalty card coupons and loyalty rewards on the Checkout page. Defaults to `false`.
+          nullable: true
+        timeout:
+          type: integer
+          description: Seconds the customer has to complete the checkout, after which the Payment is voided.
+          format: int32
+          nullable: true
+        completionMode:
+          type: string
+          enum:
+            - Standard
+            - Partial
+            - AnyTransaction
+          description: When the Payment counts as paid. Defaults to `Standard`. See Create a Payment.
+          nullable: true
+        storeId:
+          type: string
+          description: The ID of an existing store, in the form `sto_01jkqh8ksaeszr3kme0vcq0hbz`. Use `store` instead to identify it by your own identifiers.
+          nullable: true
+        store:
+          $ref: '#/components/schemas/CreatePaymentRequestStore'
+        transactions:
+          type: array
+          description: Transactions to prepare on the Payment, each bound to a specific payment gateway.
+          nullable: true
+          items:
+            $ref: '#/components/schemas/CreatePaymentRequestTransaction'
+        isAutoConfirm:
+          type: boolean
+          description: Enable or disable auto confirm. Ignored here.
+          nullable: true
+        exceedingAmountMode:
+          type: string
+          enum:
+            - None
+            - Credit
+            - HideGateways
+          description: What to do when the amount to charge is below the minimum a payment gateway accepts. With `HideGateways` such a gateway is left out of the answer. If you don't specify anything the default Merchant configuration will be used.
+          nullable: true
+        redirectOkUrl:
+          type: string
+          description: The URL to which Voucherly should send customers when payment is complete. Ignored here.
+          nullable: true
+        redirectKoUrl:
+          type: string
+          description: The URL to which Voucherly should send customers when payment is cancelled or failed. Ignored here.
+          nullable: true
+        callbackUrl:
+          type: string
+          description: The URL of the Server-to-Server (S2S) callback. Ignored here.
+          nullable: true
+        language:
+          type: string
+          description: The language of Voucherly Checkout page.
+          nullable: true
+        country:
+          type: string
+          description: The country of the purchase. If different from Italy, voucher payment gateways are not offered.
+          nullable: true
+        shippingAddress:
+          type: string
+          description: Purchase shipping address, as free text. Send `shippingDetails` instead.
+          deprecated: true
+          maxLength: 400
+          nullable: true
+        billingDetails:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentBillingDetails'
+          description: The billing details of the order. Ignored here.
+          nullable: true
+        shippingDetails:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentContactDetails'
+          description: The delivery details of the order. Ignored here.
           nullable: true
       additionalProperties: false
     Payments.PaymentContactDetails:
@@ -3540,7 +3743,7 @@ components:
       additionalProperties: false
     Payments.PaymentInvoice:
       type: object
-      description: The invoice of the Payment. Whether to offer one at your checkout is `invoice` of `GET /v1/payment_gateways`, read before the Payment exists.
+      description: The invoice of the Payment. Whether to offer one at your checkout is `invoice` of `POST /v1/payments/checkout`, read before the Payment exists.
       properties:
         requested:
           type: boolean
@@ -3557,7 +3760,7 @@ components:
               - sdi
               - pec
           description: |-
-            The billing data the invoice still lacks, when it is requested or the Merchant asks one for every Payment (`required` in `GET /v1/payment_gateways`), in this order: `name` is `company` or `firstName` and `lastName`, `taxId` is `taxCode` or `vatNumber`, `address` is the whole `address`, `email` is needed when there is no `vatNumber`. Empty when nothing is missing.
+            The billing data the invoice still lacks, when it is requested or the Merchant asks one for every Payment (`required` in `POST /v1/payments/checkout`), in this order: `name` is `company` or `firstName` and `lastName`, `taxId` is `taxCode` or `vatNumber`, `address` is the whole `address`, `email` is needed when there is no `vatNumber`. Empty when nothing is missing.
             Creation and update refuse billing details that ask for the invoice and could not make one, so this lists data not sent yet, such as on a Payment created before the customer wrote them; `sdi` and `pec` appear only on Payments written before the Merchant offered the invoice.
             While the list is not empty no transaction starts on the Payment: a request for one fails with `INVOICE_DATA_REQUIRED` and the same list in `missing`. Update the Payment with the data, or let the customer write them on the payment page or in the receipt and invoice element of Voucherly.js.
       required:
@@ -3835,9 +4038,55 @@ components:
           format: int32
           description: The loyalty points spent to obtain this discount.
       additionalProperties: false
-    PaymentQuote:
+    PaymentCheckout:
       type: object
-      description: What a Payment created from the same body would cost. Nothing is created.
+      description: What the Payment Component offers to pay a Payment, saved or only built from a body. Draw from it only the options of your own checkout.
+      properties:
+        paymentGatewayConfigurationId:
+          type: string
+          description: The ID of the PaymentGatewayConfiguration the methods come from, resolved as on Payment creation.
+          nullable: false
+          example: pgc_01kg2gestgepdbmsn7hs6bsrwp
+        storeId:
+          type: string
+          description: The ID of the Store of the Payment. `null` when the body names no Store, or one that does not exist yet.
+          nullable: true
+          example: sto_01jkqh8ksaeszr3kme0vcq0hbz
+        invoice:
+          allOf:
+            - $ref: '#/components/schemas/Payments.InvoiceAvailability'
+          description: The invoice a Payment of the Merchant offers, so your checkout can show its invoice fields. It depends on the Merchant and the environment only.
+          nullable: false
+        amounts:
+          allOf:
+            - $ref: '#/components/schemas/Payments.PaymentCheckoutAmounts'
+          description: The amounts of the Payment, priced as on creation. `null` without lines, and when the Company of the customer hides its prices.
+          nullable: true
+        lines:
+          type: array
+          description: The lines of the Payment, the products given by a coupon included (`origin` `Coupon`). `null` without lines, and when the prices are hidden.
+          items:
+            $ref: '#/components/schemas/Payments.PaymentLine'
+          nullable: true
+        discounts:
+          type: array
+          description: The discounts of the Payment. `null` without lines, and when the prices are hidden.
+          items:
+            $ref: '#/components/schemas/Payments.PaymentDiscount'
+          nullable: true
+        paymentGateways:
+          type: array
+          description: |
+            The payment gateways the Payment Component offers, the customer's credit (`WALLET`) and prepaid amount (`PREPAID`) first. A gateway with modalities carries in `methods` only the ones left, and is listed only while one is left; a gateway without modalities, such as a meal voucher circuit, has empty `methods` and counts as one option of its `type`.
+
+            Draw one option per modality, except meal vouchers: everything of `type` `MealVoucher` goes into a single option, which mounts the Payment Component with `paymentGateways.allowed: ["MealVoucher"]`.
+          items:
+            $ref: '#/components/schemas/Payments.CheckoutPaymentGateway'
+          nullable: false
+      additionalProperties: false
+    Payments.PaymentCheckoutAmounts:
+      type: object
+      description: The amounts of a Payment, in cents.
       properties:
         totalAmount:
           type: integer
@@ -3854,20 +4103,128 @@ components:
         finalAmount:
           type: integer
           format: int32
-          description: In cents, what the customer would pay.
+          description: In cents, what the customer pays.
         foodAmount:
           type: integer
           format: int32
           description: In cents, the part of `finalAmount` that meal vouchers can pay.
-        lines:
-          type: array
-          items:
-            $ref: '#/components/schemas/Payments.PaymentLine'
+      additionalProperties: false
+    Payments.CheckoutPaymentGateway:
+      type: object
+      description: A payment gateway of the checkout of a Payment, as in List all PaymentGateways with `include=Methods`, and the customer's balance for the credit and the prepaid amount.
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the payment gateway.
+          nullable: false
+        name:
+          type: string
+          description: The display name of the payment gateway.
+          nullable: false
+        type:
+          $ref: '#/components/schemas/PaymentGateways.PaymentGatewayType'
+          description: The type of payment gateway.
+        paymentAction:
+          $ref: '#/components/schemas/PaymentGateways.CheckoutAction'
+          description: The type of checkout action required by this payment gateway.
+        image:
+          type: string
+          description: URL of the image to display for this payment gateway.
           nullable: true
-        discounts:
+        checkoutImage:
+          type: string
+          description: URL of the image to display for this payment gateway in the checkout page.
+          nullable: true
+        icon:
+          type: string
+          description: URL of the icon to display for this payment gateway.
+          nullable: true
+        checkoutName:
+          type: string
+          description: The name the Payment Component shows the customer for this payment gateway. Use it for your own checkout option of a gateway with no modalities.
+          nullable: false
+          example: Credito personale
+        checkoutImages:
           type: array
           items:
-            $ref: '#/components/schemas/Payments.PaymentDiscount'
+            type: string
+          description: URLs of the images of this payment gateway, to show side by side in your own checkout option. Empty for the credit and the prepaid amount, which are shown by name only.
+          nullable: false
+        isActive:
+          type: boolean
+          description: Always `true` here.
+        merchantConfiguration:
+          $ref: '#/components/schemas/PaymentGateways.MerchantPaymentGateway'
+          description: Merchant-specific configuration for this payment gateway.
+        parameters:
+          type: array
+          description: Never returned here.
+          items:
+            $ref: '#/components/schemas/PaymentGateways.PaymentGatewayParameter'
+          nullable: true
+        methods:
+          type: array
+          description: The modalities left to offer for this Payment, the express ones included. Empty for a gateway without modalities.
+          items:
+            $ref: '#/components/schemas/PaymentGateways.PaymentGatewayMethod'
+          nullable: true
+        wallet:
+          allOf:
+            - $ref: '#/components/schemas/Payments.CheckoutWallet'
+          description: The customer's credit, on `WALLET` only. Missing without a `customerId` and without lines.
+          nullable: true
+        prepaid:
+          allOf:
+            - $ref: '#/components/schemas/Payments.CheckoutPrepaid'
+          description: The prepaid amount of the customer's Company, on `PREPAID` only. Missing without a `customerId` and without lines.
+          nullable: true
+      additionalProperties: false
+    Payments.CheckoutWallet:
+      type: object
+      description: The customer's Voucherly credit, with the names of Customers.CustomerWalletTotals. Its balance is the sum of the parts topped up with meal vouchers, in cash and through a payment.
+      properties:
+        totalAmount:
+          type: integer
+          format: int32
+          description: In cents, the balance of the credit. Show it in the note of your option.
+        totalVoucherAmount:
+          type: integer
+          format: int32
+          description: In cents, the part topped up with meal vouchers, which pays only food products.
+        totalCashAmount:
+          type: integer
+          format: int32
+          description: In cents, the part topped up in cash.
+        totalDigitalAmount:
+          type: integer
+          format: int32
+          description: In cents, the part topped up through a payment, with a card or another digital method.
+        spendableAmount:
+          type: integer
+          format: int32
+          description: In cents, what the credit pays on this Payment. With a cart of non-food products only, the meal vouchers of the credit pay nothing.
+        isTopUpEnabled:
+          type: boolean
+          description: The customer can top the credit up, so the option is shown even with an empty balance.
+      additionalProperties: false
+    Payments.CheckoutPrepaid:
+      type: object
+      description: The prepaid amount of the customer's Company, with the names of the prepaid balance of a Customer. Every amount is `null` when the Company hides its prices, and the prepaid amount is offered then only when it covers all that is left to pay.
+      properties:
+        availableAmount:
+          type: integer
+          format: int32
+          description: In cents, what is left of the daily allowance on the `referenceDate` of the Payment. `null` with no daily cap.
+          nullable: true
+        usedAmount:
+          type: integer
+          format: int32
+          description: In cents, what was already spent on that day.
+          nullable: true
+        spendableAmount:
+          type: integer
+          format: int32
+          description: In cents, what the prepaid amount pays on this Payment.
           nullable: true
       additionalProperties: false
     Payments.PaymentLine:
@@ -4996,21 +5353,6 @@ components:
       type: object
       description: Response object containing a list of available PaymentGateways.
       properties:
-        paymentGatewayConfigurationId:
-          type: string
-          description: The ID of the PaymentGatewayConfiguration the list comes from, in the form `pgc_01kg2gestgepdbmsn7hs6bsrwp`, resolved as on Payment creation. Pass it as `paymentGatewayConfigurationId` when creating the Payment to keep it on these PaymentGateways even if the Merchant changes the configuration of the Store in between.
-          nullable: false
-          example: pgc_01kg2gestgepdbmsn7hs6bsrwp
-        storeId:
-          type: string
-          description: The ID of the Store the configuration was resolved for, found by `storeId`, `storeExternalId1` or `storeExternalId2`. `null` when none of them was given, or when no Store has that `storeExternalId1` or `storeExternalId2` and Payment creation would make a new one.
-          nullable: true
-          example: sto_01jkqh8ksaeszr3kme0vcq0hbz
-        invoice:
-          allOf:
-            - $ref: '#/components/schemas/Payments.InvoiceAvailability'
-          description: The invoice a new Payment of the Merchant would offer, so your checkout can show its invoice fields before the Payment exists. It depends on the Merchant and the environment only, not on the configuration or the Store.
-          nullable: false
         items:
           type: array
           description: An array of PaymentGateway objects representing all available PaymentGateways.
@@ -5971,7 +6313,7 @@ components:
     ResourceMissingExample:
       description: |
         Returned when a specified resource could not be found within the application domain, despite the request being syntactically correct: the endpoint exists, but the referenced entity (e.g., CustomerId, OrderId) does not exist in the system.
-        Most endpoints answer it with a `400`. Create a Customer, Update a Customer, Create a Payment and Quote a Payment answer `404` with the same `code` and `parameter` when the Company or the address they point to doesn't exist, or belongs to another merchant.
+        Most endpoints answer it with a `400`. Create a Customer, Update a Customer, Create a Payment and Check out a Payment answer `404` with the same `code` and `parameter` when the Company or the address they point to doesn't exist, or belongs to another merchant.
       value:
         type: https://tools.ietf.org/html/rfc9110#section-15.5.1
         title: CustomerId not found.
