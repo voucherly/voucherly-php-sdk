@@ -9,6 +9,7 @@ use VoucherlyApi\Exception\UnprocessableEntityException;
 use VoucherlyApi\Model\Transaction;
 use VoucherlyApi\Request\ConfirmPaymentRequest;
 use VoucherlyApi\Request\CreatePaymentRequest;
+use VoucherlyApi\Request\PaymentCheckoutRequest;
 use VoucherlyApi\Request\RefundPaymentRequest;
 use VoucherlyApi\Request\RetrievePaymentParams;
 use VoucherlyApi\Request\UpdatePaymentRequest;
@@ -45,15 +46,39 @@ final class PaymentServiceTest extends ServiceTestCase
         }
     }
 
-    public function testQuote(): void
+    /**
+     * @dataProvider provideCheckoutCases
+     *
+     * @param array<string, mixed> $example
+     */
+    public function testCheckout(array $example): void
     {
-        $json = $this->respondWithSample('quote-payment');
-        $example = SpecExamples::requestExamples('create-payment')['Company from your system'];
+        $json = $this->respondWithSample('checkout-payment');
 
-        $quote = $this->client->payments->quote(CreatePaymentRequest::fromArray($example));
+        $checkout = $this->client->payments->checkout(PaymentCheckoutRequest::fromArray($example));
 
-        $this->assertOperation('quote-payment', [], '', $example);
-        self::assertReadsEveryMember($json, $quote);
+        $this->assertOperation('checkout-payment', [], '', $example);
+        self::assertReadsEveryMember($json, $checkout);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideCheckoutCases(): iterable
+    {
+        foreach (SpecExamples::requestExamples('checkout-payment') as $name => $example) {
+            yield $name => [$example];
+        }
+    }
+
+    public function testRetrieveCheckout(): void
+    {
+        $json = $this->respondWithSample('retrieve-payment-checkout');
+
+        $checkout = $this->client->payments->retrieveCheckout(self::PAYMENT_ID);
+
+        $this->assertOperation('retrieve-payment-checkout', ['id' => self::PAYMENT_ID]);
+        self::assertReadsEveryMember($json, $checkout);
     }
 
     public function testRetrieveWaitsWithTheWaitTimeHeader(): void

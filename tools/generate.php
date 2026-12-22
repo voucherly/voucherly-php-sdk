@@ -16,6 +16,7 @@ const RENAMES = [
     'CompanyAddressForExternalApi' => 'CompanyAddress',
     'PaymentGateways.GetPaymentGatewaysResponse' => 'PaymentGatewayList',
     'Payments.InvoiceAvailability' => 'PaymentGatewayListInvoice',
+    'CheckoutPaymentRequest' => 'PaymentCheckoutRequest',
 ];
 
 // Schemas that are not classes of their own: Id is a string, Metadata a map, the problem details are read by the exceptions.
@@ -31,6 +32,8 @@ const INLINE_ENUMS = [
     'Customers.Packaging.type' => 'PackagingType',
     'CreatePaymentRequest.completionMode' => 'CompletionMode',
     'CreatePaymentRequest.exceedingAmountMode' => 'ExceedingAmountMode',
+    'CheckoutPaymentRequest.completionMode' => 'CompletionMode',
+    'CheckoutPaymentRequest.exceedingAmountMode' => 'ExceedingAmountMode',
     'Stores.StoreStatus.status' => 'StoreStatusValue',
     'Customers.Origin.type' => 'CustomerOriginType',
     'CreateCustomerRequest.origin' => 'CustomerOriginRequest',
@@ -40,6 +43,7 @@ const INLINE_ENUMS = [
     'Customers.ConsentRequest.channel' => 'ConsentChannel',
     'Customers.ConsentRequest.source' => 'ConsentSource',
     'Payments.PaymentDiscount.level' => 'DiscountLevel',
+    'Payments.PaymentDiscount.origin' => 'DiscountOrigin',
     'Payments.InvoiceAvailability.availability' => 'InvoiceAvailability',
     'Payments.PaymentInvoice.missing' => 'InvoiceMissingData',
 ];
@@ -147,6 +151,10 @@ function addClass(string $name, string $schemaKey, array $schema): void
 {
     global $classes;
     if (isset($classes[$name])) {
+        if ($classes[$name]['schemaKey'] !== $schemaKey) {
+            throw new RuntimeException("The schemas {$classes[$name]['schemaKey']} and {$schemaKey} are both named {$name}: name one of them in RENAMES.");
+        }
+
         return;
     }
     $classes[$name] = ['schemaKey' => $schemaKey, 'description' => $schema['description'] ?? null, 'properties' => $schema['properties'] ?? [], 'required' => $schema['required'] ?? []];

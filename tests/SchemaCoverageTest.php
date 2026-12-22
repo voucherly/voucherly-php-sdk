@@ -18,6 +18,8 @@ final class SchemaCoverageTest extends ServiceTestCase
         'Customers.Packaging.type' => 'PackagingType',
         'CreatePaymentRequest.completionMode' => 'CompletionMode',
         'CreatePaymentRequest.exceedingAmountMode' => 'ExceedingAmountMode',
+        'CheckoutPaymentRequest.completionMode' => 'CompletionMode',
+        'CheckoutPaymentRequest.exceedingAmountMode' => 'ExceedingAmountMode',
         'Stores.StoreStatus.status' => 'StoreStatusValue',
         'Customers.Origin.type' => 'CustomerOriginType',
         'CreateCustomerRequest.origin' => 'CustomerOriginRequest',
@@ -27,6 +29,7 @@ final class SchemaCoverageTest extends ServiceTestCase
         'Customers.ConsentRequest.channel' => 'ConsentChannel',
         'Customers.ConsentRequest.source' => 'ConsentSource',
         'Payments.PaymentDiscount.level' => 'DiscountLevel',
+        'Payments.PaymentDiscount.origin' => 'DiscountOrigin',
         'Payments.InvoiceAvailability.availability' => 'InvoiceAvailability',
         'Payments.PaymentInvoice.missing' => 'InvoiceMissingData',
     ];
@@ -141,7 +144,7 @@ final class SchemaCoverageTest extends ServiceTestCase
      */
     private static function className(string $schemaKey): string
     {
-        $renames = ['CompanyAddressForExternalApi' => 'CompanyAddress', 'PaymentGateways.GetPaymentGatewaysResponse' => 'PaymentGatewayList', 'PaginationResponse' => 'Pagination'];
+        $renames = ['CompanyAddressForExternalApi' => 'CompanyAddress', 'PaymentGateways.GetPaymentGatewaysResponse' => 'PaymentGatewayList', 'PaginationResponse' => 'Pagination', 'CheckoutPaymentRequest' => 'PaymentCheckoutRequest'];
         if (isset($renames[$schemaKey])) {
             return $renames[$schemaKey];
         }
